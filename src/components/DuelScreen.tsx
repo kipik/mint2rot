@@ -1,0 +1,1033 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  BookOpen,
+  Flame,
+  Info,
+  Moon,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import { DEMON_ART, RITUAL_ARENA_BG } from '../assets/artwork';
+import {
+  deployRelic,
+  isRelicReadyInGrimoire,
+  moveRelic,
+  recallRelic,
+  scarifyRelic,
+  toggleSleepRelic,
+} from '../engine/duel';
+import { simulateTurn } from '../engine/simulation';
+import { EXTERIOR_LABELS } from '../engine/topology';
+import {
+  isAwakenedFaceActive,
+  isDoubleStateKintsugi,
+  isMintFaceActive,
+  type DuelState,
+} from '../engine/types';
+import { useGame } from '../store/gameStore';
+import { RelicArtwork } from './RelicArtwork';
+import { RelicCard } from './RelicCard';
+import { AbilityPill, ResourceAmount } from './ResourceIcon';
+import { RitualWheel } from './RitualWheel';
+
+type HoverAction = 'sleep' | 'scarify' | 'recall' | null;
+type InspectorTab = 'summary' | 'wear';
+
+interface TurnFxSnapshot {
+  key: number;
+  damageToEnemy: number;
+  damageToPlayer: number;
+  playerHealed: number;
+  awakenedNames: string[];
+  brokenNames: string[];
+  bonusPa: number;
+  bonusLoot: { essence: number; goldPowder: number; fragments: number };
+}
+
+export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
+  onOpenRules,
+}) => {
+  const {
+    campaign,
+    muted,
+    toggleMute,
+    deployRelicAction,
+    moveRelicAction,
+    toggleSleepAction,
+    scarifyRelicAction,
+    recallRelicAction,
+    resolveTurnAction,
+  } = useGame();
+
+  const duel = campaign.activeExpedition?.activeDuel;
+  const [selectedGrimoireRelicId, setSelectedGrimoireRelicId] = useState<
+    string | null
+  >(null);
+  const [selectedDeployedVertex, setSelectedDeployedVertex] = useState<
+    number | null
+  >(null);
+  const [movingFromVertex, setMovingFromVertex] = useState<number | null>(null);
+  const [hoveredVertex, setHoveredVertex] = useState<number | null>(null);
+  const [hoverAction, setHoverAction] = useState<HoverAction>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('summary');
+  const [turnFx, setTurnFx] = useState<TurnFxSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!turnFx) return;
+    const timer = window.setTimeout(() => setTurnFx(null), 1550);
+    return () => window.clearTimeout(timer);
+  }, [turnFx]);
+
+  const previewDuel: DuelState | null = useMemo(() => {
+    if (!duel) return null;
+
+    if (
+      hoveredVertex !== null &&
+      duel.pa > 0 &&
+      duel.slots[hoveredVertex]?.playerRelic === null
+    ) {
+      if (selectedGrimoireRelicId) {
+        return deployRelic(duel, selectedGrimoireRelicId, hoveredVertex);
+      }
+      if (movingFromVertex !== null) {
+        return moveRelic(duel, movingFromVertex, hoveredVertex);
+      }
+    }
+
+    if (selectedDeployedVertex !== null && duel.pa > 0 && hoverAction) {
+      if (hoverAction === 'sleep') {
+        return toggleSleepRelic(duel, selectedDeployedVertex);
+      }
+      if (hoverAction === 'scarify') {
+        return scarifyRelic(duel, selectedDeployedVertex);
+      }
+      if (hoverAction === 'recall') {
+        return recallRelic(duel, selectedDeployedVertex);
+      }
+    }
+
+    return duel;
+  }, [
+    duel,
+    hoveredVertex,
+    selectedGrimoireRelicId,
+    movingFromVertex,
+    selectedDeployedVertex,
+    hoverAction,
+  ]);
+
+  const preview = useMemo(
+    () => (previewDuel ? simulateTurn(previewDuel) : null),
+    [previewDuel]
+  );
+
+  if (!duel || !preview) return null;
+
+  const isPreviewingHypothetical = previewDuel !== duel;
+  const selectedSlot =
+    selectedDeployedVertex !== null ? duel.slots[selectedDeployedVertex] : null;
+  const selectedDeployed = selectedSlot?.playerRelic ?? null;
+  const selectedRelic = selectedDeployed
+    ? duel.relics[selectedDeployed.relicId]
+    : null;
+
+  const breakingRelics = preview.relicWear.filter((w) => w.willBreak);
+  const awakeningRelics = preview.relicWear.filter((w) => w.willAwaken);
+  const hasPendingLoot =
+    duel.pendingLoot.essence > 0 ||
+    duel.pendingLoot.goldPowder > 0 ||
+    duel.pendingLoot.fragments > 0;
+  const totalPaOrbs = Math.max(duel.pa, duel.maxPa);
+
+  const handleSelectVertex = (vertexId: number) => {
+    const slot = duel.slots[vertexId];
+
+    if (movingFromVertex !== null) {
+      if (slot.playerRelic === null && duel.pa > 0) {
+        moveRelicAction(movingFromVertex, vertexId);
+        setSelectedDeployedVertex(vertexId);
+        setMovingFromVertex(null);
+        return;
+      }
+      if (movingFromVertex === vertexId) {
+        setMovingFromVertex(null);
+        return;
+      }
+    }
+
+    if (selectedGrimoireRelicId && slot.playerRelic === null && duel.pa > 0) {
+      deployRelicAction(selectedGrimoireRelicId, vertexId);
+      setSelectedGrimoireRelicId(null);
+      setSelectedDeployedVertex(vertexId);
+      return;
+    }
+
+    if (slot.playerRelic) {
+      setSelectedGrimoireRelicId(null);
+      setMovingFromVertex(null);
+      setSelectedDeployedVertex((prev) =>
+        prev === vertexId ? null : vertexId
+      );
+    } else {
+      setSelectedDeployedVertex(null);
+    }
+  };
+
+  const handleSelectGrimoireCard = (relicId: string) => {
+    const deployedSlot = duel.slots.find(
+      (s) => s.playerRelic?.relicId === relicId
+    );
+    if (deployedSlot) {
+      setSelectedGrimoireRelicId(null);
+      setMovingFromVertex(null);
+      setSelectedDeployedVertex(deployedSlot.vertexId);
+      return;
+    }
+
+    if (!isRelicReadyInGrimoire(duel, relicId)) return;
+    setSelectedDeployedVertex(null);
+    setMovingFromVertex(null);
+    setSelectedGrimoireRelicId((prev) => (prev === relicId ? null : relicId));
+  };
+
+  const handleResolveTurn = () => {
+    const currentPreview = simulateTurn(duel);
+    setTurnFx({
+      key: Date.now(),
+      damageToEnemy: currentPreview.damageToEnemy,
+      damageToPlayer: currentPreview.damageToPlayer,
+      playerHealed: currentPreview.playerCohesionHealed,
+      awakenedNames: currentPreview.relicWear
+        .filter((w) => w.willAwaken)
+        .map((w) => w.relicName),
+      brokenNames: currentPreview.relicWear
+        .filter((w) => w.willBreak)
+        .map((w) => w.relicName),
+      bonusPa: currentPreview.bonusPaNextTurn,
+      bonusLoot: { ...currentPreview.bonusLoot },
+    });
+    setSelectedGrimoireRelicId(null);
+    setSelectedDeployedVertex(null);
+    setMovingFromVertex(null);
+    setHoverAction(null);
+    resolveTurnAction();
+  };
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-2 px-3 py-2">
+      {/* Slim Tactical Top HUD */}
+      <header className="relative z-30 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.08] bg-obsidian-900/90 px-3.5 py-2 shadow-lg md:grid-cols-12 md:items-center">
+        {/* Player Cohesion */}
+        <div
+          key={`p-coh-${turnFx?.key ?? 0}`}
+          className={`md:col-span-4 ${
+            turnFx && turnFx.damageToPlayer > 0 ? 'animate-hit-shake' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold tracking-wide text-gold-200">
+                Démonologiste
+              </span>
+              <span className="rounded bg-obsidian-950/80 px-1.5 py-0.5 font-mono text-[10px] text-parchment-400 border border-white/[0.06]">
+                Cercle {duel.circle}/{campaign.activeExpedition?.maxCircles ?? 4}
+              </span>
+            </div>
+            <span className="font-mono text-sm font-bold text-parchment-50">
+              {duel.playerCohesion}
+              {(preview.damageToPlayer > 0 || preview.playerCohesionHealed > 0) && (
+                <span
+                  className={
+                    preview.playerCohesionAfter >= duel.playerCohesion
+                      ? 'text-emerald-300'
+                      : 'text-blood-400'
+                  }
+                >
+                  {' '}
+                  → {preview.playerCohesionAfter}
+                </span>
+              )}
+              <span className="text-xs text-parchment-500">
+                /{duel.playerMaxCohesion}
+              </span>
+            </span>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-obsidian-950 border border-white/5">
+              <div
+                className="h-full bg-gradient-to-r from-gold-600 to-gold-300 transition-all duration-300"
+                style={{
+                  width: `${(duel.playerCohesion / duel.playerMaxCohesion) * 100}%`,
+                }}
+              />
+            </div>
+            {hasPendingLoot && (
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
+                {duel.pendingLoot.essence > 0 && (
+                  <ResourceAmount
+                    kind="essence"
+                    amount={duel.pendingLoot.essence}
+                    prefix="+"
+                    className="text-ether-300"
+                  />
+                )}
+                {duel.pendingLoot.goldPowder > 0 && (
+                  <ResourceAmount
+                    kind="goldPowder"
+                    amount={duel.pendingLoot.goldPowder}
+                    prefix="+"
+                    className="text-gold-300"
+                  />
+                )}
+                {duel.pendingLoot.fragments > 0 && (
+                  <ResourceAmount
+                    kind="fragments"
+                    amount={duel.pendingLoot.fragments}
+                    prefix="+"
+                    className="text-amber-300"
+                  />
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Transgression Badge with Hover Popover */}
+        <div className="flex justify-center md:col-span-4">
+          <div
+            className="group/trans relative inline-flex max-w-full cursor-help items-center gap-2 rounded-lg border border-ether-500/40 bg-ether-900/25 px-3 py-1.5 text-xs transition hover:border-ether-400/70"
+            title={duel.transgression.description}
+          >
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-ether-300" />
+            <span className="truncate font-display text-[11px] font-bold uppercase tracking-wider text-ether-300">
+              {duel.transgression.name}
+            </span>
+            <Info className="h-3 w-3 shrink-0 text-ether-300/70" />
+
+            <div className="pointer-events-none invisible absolute top-full left-1/2 z-50 mt-2 w-72 -translate-x-1/2 rounded-lg border border-ether-500/50 bg-obsidian-950/95 p-3 text-left opacity-0 shadow-2xl transition-opacity duration-150 group-hover/trans:visible group-hover/trans:opacity-100">
+              <div className="font-display text-[11px] font-bold uppercase tracking-wider text-ether-300">
+                Transgression · {duel.transgression.name}
+              </div>
+              <p className="mt-1 text-xs leading-snug text-parchment-200">
+                {duel.transgression.description}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Demon Cohesion + Avatar + Utility Buttons */}
+        <div className="flex items-center gap-2.5 md:col-span-4">
+          <img
+            src={DEMON_ART[duel.demon.id]}
+            alt={duel.demon.name}
+            title={`${duel.demon.name} — ${duel.demon.title}`}
+            className={`h-10 w-10 shrink-0 rounded-lg border border-blood-500/50 object-cover shadow-md ${
+              turnFx && turnFx.damageToEnemy > 0 ? 'animate-hit-shake' : ''
+            }`}
+          />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between text-xs">
+              <span className="truncate font-display font-bold tracking-wide text-blood-400">
+                {duel.demon.name}
+              </span>
+              <span className="font-mono text-sm font-bold text-parchment-50">
+                {duel.enemyCohesion}
+                {preview.damageToEnemy > 0 && (
+                  <span className="text-emerald-400">
+                    {' '}
+                    → {preview.enemyCohesionAfter}
+                  </span>
+                )}
+                <span className="text-xs text-parchment-500">
+                  /{duel.enemyMaxCohesion}
+                </span>
+              </span>
+            </div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-obsidian-950 border border-white/5">
+              <div
+                className="h-full bg-gradient-to-r from-blood-600 to-blood-400 transition-all duration-300"
+                style={{
+                  width: `${(duel.enemyCohesion / duel.enemyMaxCohesion) * 100}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenRules}
+              className="rounded-lg border border-white/[0.08] bg-obsidian-850 p-1.5 text-parchment-300 hover:border-gold-400/50 hover:text-gold-200 cursor-pointer"
+              title="Codex des règles"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="rounded-lg border border-white/[0.08] bg-obsidian-850 p-1.5 text-parchment-300 hover:border-gold-400/50 hover:text-gold-200 cursor-pointer"
+              title={muted ? 'Activer le son' : 'Couper le son'}
+            >
+              {muted ? (
+                <VolumeX className="h-4 w-4" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Arena: Ritual Wheel Stage + 2-Tab Command Sidebar */}
+      <main className="grid flex-1 grid-cols-1 gap-2.5 md:grid-cols-12">
+        {/* Left: Sanctuary Wheel Stage with Alchemical Altar Backdrop */}
+        <section className="relative flex flex-col items-center justify-between overflow-hidden rounded-xl border border-gold-500/20 bg-obsidian-950 p-2 shadow-inner md:col-span-7 xl:col-span-8">
+          <div className="pointer-events-none absolute inset-0">
+            <img
+              src={RITUAL_ARENA_BG}
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full object-cover object-center opacity-60"
+            />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(10,9,11,0.28)_0%,rgba(10,9,11,0.62)_72%,rgba(10,9,11,0.88)_100%)]" />
+          </div>
+
+          {/* Turn Resolution Floating FX */}
+          {turnFx && (
+            <div
+              key={turnFx.key}
+              className="pointer-events-none absolute top-11 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 animate-fx-pop-up"
+            >
+              {turnFx.damageToEnemy > 0 && (
+                <span className="rounded-full border border-emerald-400/60 bg-emerald-950/90 px-2.5 py-1 font-mono text-xs font-bold text-emerald-200 shadow-lg">
+                  -{turnFx.damageToEnemy} Cohésion Démon
+                </span>
+              )}
+              {turnFx.damageToPlayer > 0 && (
+                <span className="rounded-full border border-blood-500/70 bg-blood-900/90 px-2.5 py-1 font-mono text-xs font-bold text-rose-200 shadow-lg">
+                  -{turnFx.damageToPlayer} Cohésion
+                </span>
+              )}
+              {turnFx.playerHealed > 0 && (
+                <span className="rounded-full border border-emerald-400/60 bg-emerald-950/90 px-2.5 py-1 font-mono text-xs font-bold text-emerald-300 shadow-lg">
+                  +{turnFx.playerHealed} Soin
+                </span>
+              )}
+              {turnFx.awakenedNames.map((n) => (
+                <span
+                  key={`fx-awk-${n}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-orange-400/70 bg-orange-950/90 px-2.5 py-1 font-mono text-xs font-bold text-orange-200 shadow-lg"
+                >
+                  <Flame className="h-3 w-3" /> Éveil : {n}
+                </span>
+              ))}
+              {turnFx.brokenNames.map((n) => (
+                <span
+                  key={`fx-brk-${n}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-blood-400/80 bg-blood-900/95 px-2.5 py-1 font-mono text-xs font-bold text-rose-100 shadow-lg"
+                >
+                  <AlertTriangle className="h-3 w-3" /> Rupture : {n}
+                </span>
+              ))}
+              {turnFx.bonusPa > 0 && (
+                <span className="rounded-full border border-amber-400/70 bg-amber-950/90 px-2.5 py-1 font-mono text-xs font-bold text-amber-200 shadow-lg">
+                  +{turnFx.bonusPa} PA
+                </span>
+              )}
+              {turnFx.bonusLoot.essence > 0 && (
+                <ResourceAmount
+                  kind="essence"
+                  amount={turnFx.bonusLoot.essence}
+                  prefix="+"
+                  className="rounded-full border border-ether-400/70 bg-ether-900/90 px-2.5 py-1 font-mono text-xs font-bold text-ether-200 shadow-lg"
+                />
+              )}
+              {turnFx.bonusLoot.goldPowder > 0 && (
+                <ResourceAmount
+                  kind="goldPowder"
+                  amount={turnFx.bonusLoot.goldPowder}
+                  prefix="+"
+                  className="rounded-full border border-gold-400/70 bg-obsidian-950/90 px-2.5 py-1 font-mono text-xs font-bold text-gold-200 shadow-lg"
+                />
+              )}
+              {turnFx.bonusLoot.fragments > 0 && (
+                <ResourceAmount
+                  kind="fragments"
+                  amount={turnFx.bonusLoot.fragments}
+                  prefix="+"
+                  className="rounded-full border border-amber-400/70 bg-obsidian-950/90 px-2.5 py-1 font-mono text-xs font-bold text-amber-200 shadow-lg"
+                />
+              )}
+            </div>
+          )}
+
+          <div className="relative z-10 mb-0.5 flex min-h-[26px] items-center justify-center text-xs">
+            {selectedGrimoireRelicId ? (
+              <span className="rounded-full border border-emerald-500/50 bg-emerald-950/85 px-3 py-0.5 font-medium text-emerald-200 backdrop-blur-sm">
+                Cliquez sur un sommet libre (E1–E5) pour poser{' '}
+                <strong>{duel.relics[selectedGrimoireRelicId]?.name}</strong> (1 PA)
+              </span>
+            ) : movingFromVertex !== null ? (
+              <span className="rounded-full border border-gold-400/60 bg-gold-500/20 px-3 py-0.5 font-medium text-gold-200 backdrop-blur-sm">
+                Choisissez un sommet libre pour déplacer depuis{' '}
+                {EXTERIOR_LABELS[movingFromVertex]} (1 PA)
+              </span>
+            ) : (
+              <span className="rounded-full bg-obsidian-950/65 px-3 py-0.5 text-[11px] text-parchment-300/80 backdrop-blur-xs">
+                Sélectionnez une relique en bas pour la poser, ou cliquez sur un sommet occupé
+              </span>
+            )}
+          </div>
+
+          <div className="relative z-10 flex w-full flex-1 items-center justify-center">
+            <RitualWheel
+              duel={previewDuel ?? duel}
+              preview={preview}
+              selectedGrimoireRelicId={selectedGrimoireRelicId}
+              selectedDeployedVertex={selectedDeployedVertex}
+              movingFromVertex={movingFromVertex}
+              hoveredVertex={hoveredVertex}
+              onSelectVertex={handleSelectVertex}
+              onHoverVertex={setHoveredVertex}
+            />
+          </div>
+        </section>
+
+        {/* Right: Contextual Actions + 2-Tab Forecast + Pinned CTA */}
+        <aside className="flex flex-col gap-2 md:col-span-5 xl:col-span-4">
+          {/* Top Contextual Panel: Selected Relic OR Enemy Intents */}
+          {selectedRelic && selectedDeployed && selectedDeployedVertex !== null ? (
+            <div className="rounded-xl border border-gold-500/45 bg-obsidian-900/95 p-3 shadow-lg">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-gold-500/40 bg-obsidian-950">
+                    <RelicArtwork
+                      templateId={selectedRelic.templateId}
+                      element={selectedRelic.element}
+                      name={selectedRelic.name}
+                    />
+                  </div>
+                  <span className="rounded bg-gold-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-gold-300 border border-gold-500/30">
+                    {EXTERIOR_LABELS[selectedDeployedVertex]}
+                  </span>
+                  <h3 className="truncate font-display text-sm font-bold text-parchment-50">
+                    {selectedRelic.name}
+                  </h3>
+                  {isDoubleStateKintsugi(selectedRelic) && (
+                    <span className="shrink-0 rounded border border-gold-400/60 bg-gold-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-gold-200">
+                      DOUBLE OR
+                    </span>
+                  )}
+                </div>
+                <span className="shrink-0 font-mono text-xs text-parchment-200">
+                  {selectedRelic.integrity}
+                  <span className="text-parchment-500">
+                    /{selectedRelic.maxIntegrity}
+                  </span>
+                </span>
+              </div>
+
+              {/* Compact Keyword Pills (hover-only explanations) */}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {selectedRelic.abilities.mint && (
+                  <AbilityPill
+                    ability={selectedRelic.abilities.mint}
+                    phase="mint"
+                    active={
+                      isMintFaceActive(selectedRelic) && !selectedDeployed.sleeping
+                    }
+                    prefixLabel="Mint"
+                  />
+                )}
+                {selectedRelic.abilities.awakened && (
+                  <AbilityPill
+                    ability={selectedRelic.abilities.awakened}
+                    phase="awakened"
+                    active={
+                      isAwakenedFaceActive(selectedRelic) &&
+                      !selectedDeployed.sleeping
+                    }
+                    prefixLabel="Éveil"
+                    doubleState={isDoubleStateKintsugi(selectedRelic)}
+                    extraNote={selectedRelic.awakenedBonus.description}
+                  />
+                )}
+                {selectedRelic.abilities.rupture && (
+                  <AbilityPill
+                    ability={selectedRelic.abilities.rupture}
+                    phase="rupture"
+                    prefixLabel="Rupture"
+                  />
+                )}
+                {selectedSlot?.enemyRelic?.ability && (
+                  <AbilityPill
+                    ability={selectedSlot.enemyRelic.ability}
+                    phase="enemy"
+                    prefixLabel={selectedSlot.enemyRelic.name}
+                  />
+                )}
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  disabled={duel.pa < 1}
+                  onClick={() =>
+                    setMovingFromVertex((prev) =>
+                      prev === selectedDeployedVertex ? null : selectedDeployedVertex
+                    )
+                  }
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    movingFromVertex === selectedDeployedVertex
+                      ? 'border-gold-300 bg-gold-500/20 text-gold-200'
+                      : 'border-white/[0.08] bg-obsidian-850 text-parchment-200 hover:border-gold-400/50'
+                  }`}
+                >
+                  <ArrowRightLeft className="w-3 h-3" />
+                  Dépl.
+                </button>
+
+                <button
+                  type="button"
+                  disabled={duel.pa < 1 || selectedDeployed.ultimateChanneling}
+                  onMouseEnter={() => setHoverAction('sleep')}
+                  onMouseLeave={() => setHoverAction(null)}
+                  onClick={() => {
+                    setHoverAction(null);
+                    toggleSleepAction(selectedDeployedVertex);
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-sky-700/50 bg-sky-950/50 px-2 py-1.5 text-[11px] font-semibold text-sky-200 hover:border-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Moon className="w-3 h-3" />
+                  {selectedDeployed.sleeping ? 'Éveil' : 'Veille'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={duel.pa < 1 || selectedDeployed.ultimateChanneling}
+                  onMouseEnter={() => setHoverAction('scarify')}
+                  onMouseLeave={() => setHoverAction(null)}
+                  onClick={() => {
+                    setHoverAction(null);
+                    scarifyRelicAction(selectedDeployedVertex);
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-blood-500/60 bg-blood-900/60 px-2 py-1.5 text-[11px] font-semibold text-blood-400 hover:border-blood-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={
+                    selectedRelic.integrity > 50
+                      ? 'Abaisse à 50 et déclenche l’Éveil immédiat'
+                      : 'Ultime Canalisation : +3 Flux ce tour puis Rupture'
+                  }
+                >
+                  <Zap className="w-3 h-3" />
+                  {selectedRelic.integrity > 50 ? 'Scarif.' : 'Ultime'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={duel.pa < 1}
+                  onMouseEnter={() => setHoverAction('recall')}
+                  onMouseLeave={() => setHoverAction(null)}
+                  onClick={() => {
+                    setHoverAction(null);
+                    setSelectedDeployedVertex(null);
+                    recallRelicAction(selectedDeployedVertex);
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-obsidian-850 px-2 py-1.5 text-[11px] font-semibold text-parchment-200 hover:border-amber-400/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Repli
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/[0.07] bg-obsidian-900/70 px-3 py-2.5 text-xs">
+              <div className="font-display text-[10px] font-bold uppercase tracking-wider text-blood-400">
+                Actions du Démon · Tour {duel.turn}
+              </div>
+              <p className="mt-1 text-parchment-200 leading-snug">
+                {duel.enemyIntents.map((i) => i.description).join(' · ')}
+              </p>
+            </div>
+          )}
+
+          {/* Middle 2-Tab Forecast Panel */}
+          <div className="flex flex-1 flex-col rounded-xl border border-white/[0.08] bg-obsidian-900/90 p-3 shadow-lg">
+            {/* Segmented Tab Bar */}
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+              <div className="flex items-center gap-1 rounded-lg bg-obsidian-950/90 p-0.5 border border-white/[0.05]">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('summary')}
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                    inspectorTab === 'summary'
+                      ? 'bg-obsidian-800 text-gold-200 shadow-sm'
+                      : 'text-parchment-400 hover:text-parchment-200'
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3 text-gold-300" />
+                  Résumé
+                  {preview.triggeredAbilities.length > 0 && (
+                    <span className="rounded bg-gold-500/20 px-1 font-mono text-[9.5px] text-gold-200">
+                      {preview.triggeredAbilities.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('wear')}
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                    inspectorTab === 'wear'
+                      ? 'bg-obsidian-800 text-gold-200 shadow-sm'
+                      : 'text-parchment-400 hover:text-parchment-200'
+                  }`}
+                >
+                  Usure ({preview.relicWear.length})
+                  {breakingRelics.length > 0 ? (
+                    <span className="h-2 w-2 rounded-full bg-blood-400" title="Rupture prévue" />
+                  ) : awakeningRelics.length > 0 ? (
+                    <span className="h-2 w-2 rounded-full bg-orange-400" title="Éveil prévu" />
+                  ) : null}
+                </button>
+              </div>
+
+              {isPreviewingHypothetical && (
+                <span className="rounded bg-emerald-950/90 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-300 border border-emerald-500/40">
+                  SURVOL
+                </span>
+              )}
+            </div>
+
+            {inspectorTab === 'summary' ? (
+              <div className="mt-2.5 flex flex-1 flex-col gap-2.5">
+                {/* 3 Outcome KPIs */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-parchment-400">
+                      Territoires
+                    </div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-gold-200">
+                      {preview.playerControlledBefore} → {preview.playerControlledAfter}
+                      <span className="text-parchment-500">/5</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-parchment-400">
+                      Dégâts Démon
+                    </div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
+                      -{preview.damageToEnemy}
+                      {preview.playerPentacleResonance && (
+                        <span className="ml-1 text-[10px] text-gold-300">(+1)</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-parchment-400">
+                      Dégâts Subis
+                    </div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-blood-400">
+                      -{preview.damageToPlayer}
+                      {preview.enemyPentacleResonance && (
+                        <span className="ml-1 text-[10px]">(+1)</span>
+                      )}
+                      {preview.playerCohesionHealed > 0 && (
+                        <span className="ml-1 text-xs text-emerald-300">
+                          +{preview.playerCohesionHealed}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Alerts & Bonus Strip (only when non-empty) */}
+                {(breakingRelics.length > 0 ||
+                  awakeningRelics.length > 0 ||
+                  preview.bonusPaNextTurn > 0 ||
+                  preview.bonusLoot.essence > 0 ||
+                  preview.bonusLoot.goldPowder > 0 ||
+                  preview.bonusLoot.fragments > 0) && (
+                  <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+                    {breakingRelics.map((w) => (
+                      <span
+                        key={`brk-${w.relicId}`}
+                        className="inline-flex items-center gap-1 rounded border border-blood-500/60 bg-blood-900/50 px-2 py-0.5 font-bold text-rose-200"
+                      >
+                        <AlertTriangle className="h-3 w-3 text-blood-400" />
+                        Rupture : {w.relicName}
+                      </span>
+                    ))}
+                    {awakeningRelics.map((w) => (
+                      <span
+                        key={`awk-${w.relicId}`}
+                        className="inline-flex items-center gap-1 rounded border border-orange-500/50 bg-orange-950/60 px-2 py-0.5 font-bold text-orange-200"
+                      >
+                        <Flame className="h-3 w-3 text-orange-300" />
+                        Éveil : {w.relicName}
+                      </span>
+                    ))}
+                    {preview.bonusPaNextTurn > 0 && (
+                      <span className="rounded border border-amber-500/40 bg-amber-950/80 px-2 py-0.5 text-amber-200">
+                        +{preview.bonusPaNextTurn} PA tour suiv.
+                      </span>
+                    )}
+                    {preview.bonusLoot.essence > 0 && (
+                      <ResourceAmount
+                        kind="essence"
+                        amount={preview.bonusLoot.essence}
+                        prefix="+"
+                        className="rounded border border-ether-500/40 bg-ether-900/60 px-2 py-0.5 text-ether-300"
+                      />
+                    )}
+                    {preview.bonusLoot.goldPowder > 0 && (
+                      <ResourceAmount
+                        kind="goldPowder"
+                        amount={preview.bonusLoot.goldPowder}
+                        prefix="+"
+                        className="rounded border border-gold-500/40 bg-gold-600/20 px-2 py-0.5 text-gold-200"
+                      />
+                    )}
+                    {preview.bonusLoot.fragments > 0 && (
+                      <ResourceAmount
+                        kind="fragments"
+                        amount={preview.bonusLoot.fragments}
+                        prefix="+"
+                        className="rounded border border-amber-500/40 bg-amber-950/80 px-2 py-0.5 text-amber-300"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {/* Triggered Special Abilities List */}
+                <div className="flex-1 space-y-1 overflow-y-auto max-h-[168px] pr-1">
+                  {preview.triggeredAbilities.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-xs italic text-parchment-500">
+                      Aucun effet spécial déclenché ce tour.
+                    </p>
+                  ) : (
+                    preview.triggeredAbilities.map((t) => (
+                      <div
+                        key={t.id}
+                        className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[11px] border ${
+                          t.side === 'enemy'
+                            ? 'border-blood-500/35 bg-blood-900/25 text-rose-200'
+                            : t.phase === 'rupture'
+                              ? 'border-rose-500/45 bg-rose-950/40 text-rose-100'
+                              : 'border-emerald-600/30 bg-emerald-950/25 text-parchment-200'
+                        }`}
+                      >
+                        <span className="truncate">
+                          <strong className="font-display">{t.sourceName}</strong> ·{' '}
+                          <span className="font-mono text-[10px]">{t.label}</span>
+                        </span>
+                        <span className="shrink-0 text-[10px] text-parchment-300">
+                          {t.detail}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {selectedRelic && (
+                  <div className="border-t border-white/[0.06] pt-1.5 text-[11px] text-parchment-400">
+                    <span className="font-display font-semibold uppercase tracking-wider text-blood-400">
+                      Démon :{' '}
+                    </span>
+                    {duel.enemyIntents.map((i) => i.description).join(' · ')}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Wear Breakdown Tab */
+              <div className="mt-2.5 flex-1 space-y-2 overflow-y-auto max-h-[240px] pr-1">
+                {preview.relicWear.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-xs italic text-parchment-500">
+                    Aucune relique déployée sur la Roue.
+                  </p>
+                ) : (
+                  preview.relicWear.map((w) => (
+                    <div
+                      key={w.relicId}
+                      className={`rounded-lg border p-2.5 text-xs ${
+                        w.willBreak
+                          ? 'border-blood-500/70 bg-blood-900/35'
+                          : w.willAwaken
+                            ? 'border-orange-500/60 bg-orange-950/35'
+                            : 'border-white/[0.07] bg-obsidian-950/65'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-display font-bold text-parchment-100">
+                          {EXTERIOR_LABELS[w.vertexId]} · {w.relicName}
+                        </span>
+                        <span className="font-mono font-bold">
+                          {w.integrityBefore} →{' '}
+                          <span
+                            className={
+                              w.willBreak
+                                ? 'text-blood-400'
+                                : w.integrityAfter < w.integrityBefore
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-300'
+                            }
+                          >
+                            {w.integrityAfter}
+                          </span>
+                        </span>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {w.reasons.map((r, idx) => (
+                          <span
+                            key={idx}
+                            className="rounded bg-obsidian-900 px-1.5 py-0.5 font-mono text-[10px] text-parchment-300 border border-white/5"
+                          >
+                            {r.label}{' '}
+                            {r.delta !== 0 && (
+                              <strong
+                                className={
+                                  r.delta < 0
+                                    ? 'text-blood-400'
+                                    : 'text-emerald-300'
+                                }
+                              >
+                                {r.delta > 0 ? `+${r.delta}` : r.delta}
+                              </strong>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+
+                      {(w.willAwaken || w.willBreak) && (
+                        <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] font-bold">
+                          {w.willAwaken && (
+                            <span className="inline-flex items-center gap-1 text-orange-300">
+                              <Flame className="w-3 h-3" /> ÉVEIL À LA RÉSOLUTION
+                            </span>
+                          )}
+                          {w.willBreak && (
+                            <span className="inline-flex items-center gap-1 text-blood-400">
+                              <AlertTriangle className="w-3 h-3" /> RUPTURE FATALE
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* Pinned Primary Action CTA */}
+            <div className="mt-2.5 border-t border-white/[0.07] pt-2.5">
+              <button
+                type="button"
+                onClick={handleResolveTurn}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-4 py-2.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {preview.willWin
+                  ? 'Porter le Coup Final (Victoire)'
+                  : `Résoudre le Tour ${duel.turn}`}
+              </button>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      {/* Bottom Tray: Visual PA Orbs + Streamlined Grimoire */}
+      <footer className="rounded-xl border border-white/[0.08] bg-obsidian-900/80 p-2.5 shadow-lg">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="font-display text-xs font-bold uppercase tracking-wider text-parchment-200">
+              Grimoire
+            </h2>
+            <div
+              className="flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-obsidian-950/90 px-2.5 py-0.5"
+              title="Points d’Action restants ce tour"
+            >
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPaOrbs }).map((_, idx) => {
+                  const filled = idx < duel.pa;
+                  const isBonus = idx >= duel.maxPa;
+                  return (
+                    <span
+                      key={idx}
+                      className={`h-2.5 w-2.5 rounded-full transition ${
+                        filled
+                          ? isBonus
+                            ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]'
+                            : 'bg-gold-300 shadow-[0_0_6px_rgba(242,207,108,0.75)]'
+                          : 'bg-obsidian-800 border border-white/10'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="font-mono text-[11px] font-bold text-gold-200">
+                {duel.pa}/{duel.maxPa} PA
+              </span>
+            </div>
+          </div>
+          {duel.log[0] && (
+            <span className="hidden truncate text-[11px] italic text-parchment-400 md:inline">
+              Dernier tour : {duel.log[0].summary}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {duel.grimoire.map((entry) => {
+            const relic = duel.relics[entry.relicId];
+            if (!relic) return null;
+            const deployedSlot = duel.slots.find(
+              (s) => s.playerRelic?.relicId === entry.relicId
+            );
+            const ready = isRelicReadyInGrimoire(duel, entry.relicId);
+            const isSelected =
+              selectedGrimoireRelicId === entry.relicId ||
+              (deployedSlot !== undefined &&
+                selectedDeployedVertex === deployedSlot.vertexId);
+            const wear = preview.relicWear.find(
+              (w) => w.relicId === entry.relicId
+            );
+
+            return (
+              <RelicCard
+                key={entry.relicId}
+                relic={relic}
+                compact
+                selected={isSelected}
+                ready={ready}
+                deployedAtLabel={
+                  deployedSlot
+                    ? EXTERIOR_LABELS[deployedSlot.vertexId]
+                    : undefined
+                }
+                cooldownTurns={entry.cooldownTurns}
+                lockedUntilTurn={
+                  duel.turn < entry.cycleReadyTurn
+                    ? entry.cycleReadyTurn
+                    : undefined
+                }
+                sleeping={deployedSlot?.playerRelic?.sleeping}
+                ultimateChanneling={deployedSlot?.playerRelic?.ultimateChanneling}
+                wearPreview={wear}
+                onClick={() => handleSelectGrimoireCard(entry.relicId)}
+              />
+            );
+          })}
+        </div>
+      </footer>
+    </div>
+  );
+};

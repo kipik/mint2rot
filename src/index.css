@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-serif: "Crimson Pro", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-obsidian-950: #0a090b;
+  --color-obsidian-900: #121015;
+  --color-obsidian-850: #19161d;
+  --color-obsidian-800: #221e27;
+  --color-obsidian-700: #332d3b;
+
+  --color-parchment-50: #faf6eb;
+  --color-parchment-100: #f2ead8;
+  --color-parchment-200: #e3d5b8;
+  --color-parchment-300: #cbb790;
+  --color-parchment-400: #a6906a;
+  --color-parchment-500: #7b684a;
+
+  --color-gold-200: #fae6a8;
+  --color-gold-300: #f2cf6c;
+  --color-gold-400: #dfb13f;
+  --color-gold-500: #c59124;
+  --color-gold-600: #9a6c16;
+
+  --color-blood-400: #e04f5f;
+  --color-blood-500: #b82b3b;
+  --color-blood-600: #871c29;
+  --color-blood-900: #380b11;
+
+  --color-ether-300: #c7a6ff;
+  --color-ether-400: #a374ff;
+  --color-ether-500: #7c4dff;
+  --color-ether-900: #221445;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-serif);
+    background-color: var(--color-obsidian-950);
+    color: var(--color-parchment-100);
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(197, 145, 36, 0.08), transparent 55%),
+      radial-gradient(circle at 85% 90%, rgba(124, 77, 255, 0.06), transparent 45%);
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes crack-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    filter: drop-shadow(0 0 3px currentColor);
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 8px currentColor);
+  }
+}
+
+@keyframes gold-shimmer {
+  0%, 100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px rgba(242, 207, 108, 0.75));
+  }
+}
+
+.animate-crack-pulse {
+  animation: crack-pulse 2.4s ease-in-out infinite;
+}
+
+.animate-gold-shimmer {
+  animation: gold-shimmer 3s ease-in-out infinite;
+}
+
+@keyframes flux-stream {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes friction-ember {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgba(251, 113, 133, 0.5));
+  }
+  50% {
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.9));
+  }
+}
+
+@keyframes fx-pop-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+}
+
+@keyframes hit-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+.animate-flux-stream {
+  animation: flux-stream 1.4s linear infinite;
+}
+
+.animate-friction-ember {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: friction-ember 1.6s ease-in-out infinite;
+}
+
+.animate-fx-pop-up {
+  animation: fx-pop-up 1.5s ease-out forwards;
+}
+
+.animate-hit-shake {
+  animation: hit-shake 0.35s ease-in-out;
+}
+
+/* Custom thin occult scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #121015;
+}
+::-webkit-scrollbar-thumb {
+  background: #332d3b;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c59124;
+}
