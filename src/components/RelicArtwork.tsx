@@ -139,24 +139,41 @@ const OccultFallbackSvg: React.FC<{ templateId: string; element: Element }> = ({
 
       {templateId === 'calice-eclipse' && (
         <g>
+          <defs>
+            <radialGradient id={`${uid}-corona`} cx="50%" cy="50%" r="50%">
+              <stop offset="52%" stopColor="#0a090b" stopOpacity="1" />
+              <stop offset="68%" stopColor="#c7a6ff" stopOpacity="0.95" />
+              <stop offset="84%" stopColor="#7c4dff" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#221445" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="31" r="24" fill={`url(#${uid}-corona)`} />
+          <circle
+            cx="60"
+            cy="31"
+            r="12.5"
+            fill="#070609"
+            stroke="#e9d5ff"
+            strokeWidth="1.4"
+          />
           <path
-            d="M 38 30 L 82 30 C 80 56, 68 62, 60 66 C 52 62, 40 56, 38 30 Z"
-            fill="#1f1433"
+            d="M 36 44 L 84 44 C 81 66, 69 73, 60 76 C 51 73, 39 66, 36 44 Z"
+            fill="#191326"
             stroke={`url(#${uid}-gold)`}
             strokeWidth="2.8"
           />
-          <circle
-            cx="60"
-            cy="30"
-            r="14"
-            fill="#0a090b"
-            stroke="#b388ff"
-            strokeWidth="1.8"
+          <path
+            d="M 42 51 Q 60 58 78 51"
+            fill="none"
+            stroke="#c7a6ff"
+            strokeWidth="1.2"
+            opacity="0.7"
           />
           <path
-            d="M 56 66 L 64 66 L 66 90 L 74 96 L 46 96 L 54 90 Z"
+            d="M 56 76 L 64 76 L 66 94 L 76 101 L 44 101 L 54 94 Z"
             fill={`url(#${uid}-gold)`}
           />
+          <circle cx="60" cy="84" r="3.2" fill="#a374ff" />
         </g>
       )}
 

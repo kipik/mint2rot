@@ -29,6 +29,7 @@ interface RitualWheelProps {
   selectedDeployedVertex: number | null;
   movingFromVertex: number | null;
   hoveredVertex: number | null;
+  tutorialTargetVertex?: number | null;
   onSelectVertex: (vertexId: number) => void;
   onHoverVertex: (vertexId: number | null) => void;
 }
@@ -40,6 +41,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
   selectedDeployedVertex,
   movingFromVertex,
   hoveredVertex,
+  tutorialTargetVertex = null,
   onSelectVertex,
   onHoverVertex,
 }) => {
@@ -54,6 +56,8 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
     { x: -126, y: 28 },  // E4 (bottom-left)
     { x: -130, y: -14 }, // E5 (left)
   ];
+
+  const smotheredTarget = duel.transgression.smotheredInteriorId;
 
   return (
     <div className="relative flex w-full flex-1 items-center justify-center">
@@ -199,7 +203,6 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
         {preview.links.map((link) => {
           const ePos = getExteriorCoord(link.vertexId);
           const iPos = getInteriorCoord(link.interiorId);
-          // Trim endpoints slightly so lines sit cleanly between node circles
           const dx = iPos.x - ePos.x;
           const dy = iPos.y - ePos.y;
           const len = Math.hypot(dx, dy) || 1;
@@ -288,6 +291,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
           const pos = getInteriorCoord(pt.id);
           const meta = ELEMENTS[pt.element];
           const delta = pt.gaugeAfter - pt.gaugeBefore;
+          const isSmotheredTarget = smotheredTarget === pt.id;
 
           const ownerRingColor =
             pt.ownerAfter === 'player'
@@ -314,6 +318,72 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                   strokeWidth={2}
                   strokeDasharray="4 3"
                 />
+              )}
+
+              {/* Encenseur: Encens Suffocant halo & badge */}
+              {isSmotheredTarget && (
+                <g>
+                  <circle
+                    r={39}
+                    fill="none"
+                    stroke={pt.smothered ? '#f59e0b' : '#34d399'}
+                    strokeWidth={1.8}
+                    strokeDasharray="5 3"
+                  />
+                  <g transform="translate(0, -43)">
+                    <rect
+                      x={-24}
+                      y={-7.5}
+                      width={48}
+                      height={15}
+                      rx={5}
+                      fill={pt.smothered ? '#2a1805' : '#062c21'}
+                      stroke={pt.smothered ? '#f59e0b' : '#34d399'}
+                      strokeWidth={1}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="font-mono text-[8px] font-bold"
+                      fill={pt.smothered ? '#fde68a' : '#a7f3d0'}
+                    >
+                      {pt.smothered ? 'FUMÉE' : 'PERCÉE'}
+                    </text>
+                  </g>
+                </g>
+              )}
+
+              {/* Collecteur: Dîme Sanglante halo & badge */}
+              {pt.titheMarked && (
+                <g>
+                  <circle
+                    r={39}
+                    fill="none"
+                    stroke={pt.titheTriggered ? '#fb7185' : '#34d399'}
+                    strokeWidth={1.9}
+                    strokeDasharray="4 3"
+                  />
+                  <g transform="translate(0, -43)">
+                    <rect
+                      x={-24}
+                      y={-7.5}
+                      width={48}
+                      height={15}
+                      rx={5}
+                      fill={pt.titheTriggered ? '#380b11' : '#062c21'}
+                      stroke={pt.titheTriggered ? '#fb7185' : '#34d399'}
+                      strokeWidth={1}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="font-mono text-[8px] font-bold"
+                      fill={pt.titheTriggered ? '#fecdd3' : '#a7f3d0'}
+                    >
+                      {pt.titheTriggered ? 'DÎME !' : 'TRIBUT'}
+                    </text>
+                  </g>
+                </g>
               )}
 
               <circle
@@ -494,7 +564,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                 </g>
               )}
 
-              {/* Circle 4 Décret d'Oubli Indicator */}
+              {/* Circle 4A Décret d'Oubli Indicator */}
               {duel.transgression.oblivionVertex === slot.vertexId && (
                 <g>
                   <circle
@@ -528,6 +598,74 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                 </g>
               )}
 
+              {/* Circle 2B Résonance Cristalline Indicator */}
+              {duel.transgression.brittleVertex === slot.vertexId && (
+                <g>
+                  <circle
+                    r={44}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth={1.8}
+                    strokeDasharray="4 4"
+                    className="animate-flux-stream"
+                  />
+                  <g transform="translate(0, 44)">
+                    <rect
+                      x={-26}
+                      y={-8}
+                      width={52}
+                      height={16}
+                      rx={5}
+                      fill="#082438"
+                      stroke="#38bdf8"
+                      strokeWidth={1}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="font-mono text-[8.5px] font-bold"
+                      fill="#bae6fd"
+                    >
+                      CRISTAL
+                    </text>
+                  </g>
+                </g>
+              )}
+
+              {/* Circle 4B Engrenage Céleste Indicator */}
+              {duel.transgression.clockworkVertex === slot.vertexId && (
+                <g>
+                  <circle
+                    r={44}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth={1.8}
+                    strokeDasharray="6 3"
+                    className="animate-flux-stream"
+                  />
+                  <g transform="translate(0, 44)">
+                    <rect
+                      x={-28}
+                      y={-8}
+                      width={56}
+                      height={16}
+                      rx={5}
+                      fill="#291a05"
+                      stroke="#f59e0b"
+                      strokeWidth={1}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="font-mono text-[8.5px] font-bold"
+                      fill="#fde68a"
+                    >
+                      PENDULE
+                    </text>
+                  </g>
+                </g>
+              )}
+
               {/* Double-State Kintsugi Outer Halo */}
               {playerDoubleState && (
                 <circle
@@ -548,6 +686,40 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                   strokeWidth={isHovered ? 2.6 : 1.6}
                   strokeDasharray="4 3"
                 />
+              )}
+
+              {/* Tutorial Target Beacon */}
+              {tutorialTargetVertex === slot.vertexId && (
+                <g className="pointer-events-none">
+                  <circle
+                    r={47}
+                    fill="none"
+                    stroke="#fae6a8"
+                    strokeWidth={2.6}
+                    strokeDasharray="6 3"
+                    className="animate-flux-stream"
+                  />
+                  <g transform={`translate(0, ${slot.vertexId === 0 ? 48 : -50})`}>
+                    <rect
+                      x={-24}
+                      y={-8.5}
+                      width={48}
+                      height={17}
+                      rx={5}
+                      fill="#f2cf6c"
+                      stroke="#0a090b"
+                      strokeWidth={1.1}
+                    />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="font-mono text-[9px] font-extrabold"
+                      fill="#0a090b"
+                    >
+                      CIBLE
+                    </text>
+                  </g>
+                </g>
               )}
 
               {/* Player Relic Node */}

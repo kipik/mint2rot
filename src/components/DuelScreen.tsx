@@ -1,29 +1,38 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
+  Award,
   BookOpen,
   Flame,
   Info,
   Moon,
+  Music,
   Play,
   RotateCcw,
+  ScrollText,
   ShieldAlert,
   Sparkles,
+  Undo2,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
 import { DEMON_ART, RITUAL_ARENA_BG } from '../assets/artwork';
 import {
+  canUndoDuelAction,
   deployRelic,
+  isNextScarifyFree,
   isRelicReadyInGrimoire,
   moveRelic,
   recallRelic,
   scarifyRelic,
   toggleSleepRelic,
 } from '../engine/duel';
+import { getPactProfile } from '../engine/pacts';
+import { DEMONOLOGIST_SEALS } from '../engine/seals';
 import { simulateTurn } from '../engine/simulation';
+import { getTutorialStep, isTutorialActionAllowed } from '../engine/tutorial';
 import { EXTERIOR_LABELS } from '../engine/topology';
 import {
   isAwakenedFaceActive,
@@ -36,9 +45,10 @@ import { RelicArtwork } from './RelicArtwork';
 import { RelicCard } from './RelicCard';
 import { AbilityPill, ResourceAmount } from './ResourceIcon';
 import { RitualWheel } from './RitualWheel';
+import { TutorialOverlay } from './TutorialOverlay';
 
 type HoverAction = 'sleep' | 'scarify' | 'recall' | null;
-type InspectorTab = 'summary' | 'wear';
+type InspectorTab = 'summary' | 'wear' | 'log';
 
 interface TurnFxSnapshot {
   key: number;
@@ -57,13 +67,19 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
   const {
     campaign,
     muted,
+    ambientOn,
     toggleMute,
+    toggleAmbient,
     deployRelicAction,
     moveRelicAction,
     toggleSleepAction,
     scarifyRelicAction,
     recallRelicAction,
+    undoTurnAction,
+    resetTurnAction,
     resolveTurnAction,
+    dismissTutorialIntroAction,
+    finishTutorialAction,
   } = useGame();
 
   const duel = campaign.activeExpedition?.activeDuel;
@@ -85,6 +101,127 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
     return () => window.clearTimeout(timer);
   }, [turnFx]);
 
+  const tutorialStep = useMemo(
+    () =>
+      getTutorialStep(campaign, {
+        screen: 'duel',
+        selectedGrimoireRelicId,
+        selectedDeployedVertex,
+      }),
+    [campaign, selectedGrimoireRelicId, selectedDeployedVertex]
+  );
+
+  const tutorialTargetVertex =
+    tutorialStep?.highlightTarget === 'vertex:0'
+      ? 0
+      : tutorialStep?.highlightTarget === 'vertex:1'
+        ? 1
+        : tutorialStep?.highlightTarget === 'vertex:2'
+          ? 2
+          : null;
+
+  const handleSelectGrimoireCard = useCallback(
+    (relicId: string) => {
+      if (!duel) return;
+      if (
+        !isTutorialActionAllowed(tutorialStep, {
+          kind: 'grimoire-select',
+          relicId,
+        })
+      ) {
+        return;
+      }
+      const deployedSlot = duel.slots.find(
+        (s) => s.playerRelic?.relicId === relicId
+      );
+      if (deployedSlot) {
+        setSelectedGrimoireRelicId(null);
+        setMovingFromVertex(null);
+        setSelectedDeployedVertex(deployedSlot.vertexId);
+        return;
+      }
+
+      if (!isRelicReadyInGrimoire(duel, relicId)) return;
+      setSelectedDeployedVertex(null);
+      setMovingFromVertex(null);
+      setSelectedGrimoireRelicId((prev) => (prev === relicId ? null : relicId));
+    },
+    [duel, tutorialStep]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (!duel || !canUndoDuelAction(duel)) return;
+    if (
+      !isTutorialActionAllowed(tutorialStep, {
+        kind: 'duel-command',
+        command: 'undo',
+      })
+    ) {
+      return;
+    }
+    setSelectedGrimoireRelicId(null);
+    setSelectedDeployedVertex(null);
+    setMovingFromVertex(null);
+    setHoverAction(null);
+    undoTurnAction();
+  }, [duel, tutorialStep, undoTurnAction]);
+
+  const handleResetTurn = useCallback(() => {
+    if (!duel || !canUndoDuelAction(duel)) return;
+    if (
+      !isTutorialActionAllowed(tutorialStep, {
+        kind: 'duel-command',
+        command: 'reset',
+      })
+    ) {
+      return;
+    }
+    setSelectedGrimoireRelicId(null);
+    setSelectedDeployedVertex(null);
+    setMovingFromVertex(null);
+    setHoverAction(null);
+    resetTurnAction();
+  }, [duel, tutorialStep, resetTurnAction]);
+
+  // Tactical keyboard shortcuts: 1-6 select Grimoire card, Escape clears selection, Ctrl+Z / Z undoes last PA action
+  useEffect(() => {
+    if (!duel) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        setSelectedGrimoireRelicId(null);
+        setSelectedDeployedVertex(null);
+        setMovingFromVertex(null);
+        setHoverAction(null);
+        return;
+      }
+      if (
+        (e.key === 'z' || e.key === 'Z') &&
+        (e.ctrlKey || e.metaKey || !e.altKey)
+      ) {
+        if (canUndoDuelAction(duel)) {
+          e.preventDefault();
+          handleUndo();
+        }
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key >= '1' && e.key <= '6') {
+        const idx = Number(e.key) - 1;
+        const entry = duel.grimoire[idx];
+        if (entry) {
+          handleSelectGrimoireCard(entry.relicId);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [duel, handleSelectGrimoireCard, handleUndo]);
+
   const previewDuel: DuelState | null = useMemo(() => {
     if (!duel) return null;
 
@@ -101,14 +238,17 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
       }
     }
 
-    if (selectedDeployedVertex !== null && duel.pa > 0 && hoverAction) {
-      if (hoverAction === 'sleep') {
+    if (selectedDeployedVertex !== null && hoverAction) {
+      if (hoverAction === 'sleep' && duel.pa > 0) {
         return toggleSleepRelic(duel, selectedDeployedVertex);
       }
-      if (hoverAction === 'scarify') {
+      if (
+        hoverAction === 'scarify' &&
+        (duel.pa > 0 || isNextScarifyFree(duel))
+      ) {
         return scarifyRelic(duel, selectedDeployedVertex);
       }
-      if (hoverAction === 'recall') {
+      if (hoverAction === 'recall' && duel.pa > 0) {
         return recallRelic(duel, selectedDeployedVertex);
       }
     }
@@ -138,6 +278,16 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
     ? duel.relics[selectedDeployed.relicId]
     : null;
 
+  const freeScarify = isNextScarifyFree(duel);
+  const scarifyCost = freeScarify ? 0 : 1;
+  const canUndo = canUndoDuelAction(duel);
+  const undoCount = duel.undoStack?.length ?? 0;
+  const lastUndoLabel =
+    undoCount > 0 ? duel.undoStack[undoCount - 1].label : '';
+  const activeSeal = duel.activeSealId
+    ? DEMONOLOGIST_SEALS[duel.activeSealId]
+    : null;
+
   const breakingRelics = preview.relicWear.filter((w) => w.willBreak);
   const awakeningRelics = preview.relicWear.filter((w) => w.willAwaken);
   const hasPendingLoot =
@@ -147,6 +297,14 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
   const totalPaOrbs = Math.max(duel.pa, duel.maxPa);
 
   const handleSelectVertex = (vertexId: number) => {
+    if (
+      !isTutorialActionAllowed(tutorialStep, {
+        kind: 'vertex-select',
+        vertexId,
+      })
+    ) {
+      return;
+    }
     const slot = duel.slots[vertexId];
 
     if (movingFromVertex !== null) {
@@ -180,24 +338,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
     }
   };
 
-  const handleSelectGrimoireCard = (relicId: string) => {
-    const deployedSlot = duel.slots.find(
-      (s) => s.playerRelic?.relicId === relicId
-    );
-    if (deployedSlot) {
-      setSelectedGrimoireRelicId(null);
-      setMovingFromVertex(null);
-      setSelectedDeployedVertex(deployedSlot.vertexId);
+  const handleResolveTurn = () => {
+    if (
+      !isTutorialActionAllowed(tutorialStep, {
+        kind: 'duel-command',
+        command: 'resolve',
+      })
+    ) {
       return;
     }
-
-    if (!isRelicReadyInGrimoire(duel, relicId)) return;
-    setSelectedDeployedVertex(null);
-    setMovingFromVertex(null);
-    setSelectedGrimoireRelicId((prev) => (prev === relicId ? null : relicId));
-  };
-
-  const handleResolveTurn = () => {
     const currentPreview = simulateTurn(duel);
     setTurnFx({
       key: Date.now(),
@@ -231,18 +380,40 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             turnFx && turnFx.damageToPlayer > 0 ? 'animate-hit-shake' : ''
           }`}
         >
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-1 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-display font-bold tracking-wide text-gold-200">
                 Démonologiste
               </span>
               <span className="rounded bg-obsidian-950/80 px-1.5 py-0.5 font-mono text-[10px] text-parchment-400 border border-white/[0.06]">
-                Cercle {duel.circle}/{campaign.activeExpedition?.maxCircles ?? 4}
+                C{duel.circle}/{campaign.activeExpedition?.maxCircles ?? 4}
               </span>
+              {(duel.pactLevel ?? 0) > 0 &&
+                (() => {
+                  const pact = getPactProfile(duel.pactLevel);
+                  return (
+                    <span
+                      className="rounded border border-blood-500/50 bg-blood-900/50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-200 cursor-help"
+                      title={pact.cumulativeRules.join(' · ')}
+                    >
+                      Pacte {pact.roman}
+                    </span>
+                  );
+                })()}
+              {activeSeal && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold cursor-help ${activeSeal.accentClass}`}
+                  title={`${activeSeal.name} : ${activeSeal.summary}`}
+                >
+                  <Award className="h-2.5 w-2.5" />
+                  {activeSeal.name.replace('Sceau ', '')}
+                </span>
+              )}
             </div>
-            <span className="font-mono text-sm font-bold text-parchment-50">
+            <span className="shrink-0 font-mono text-sm font-bold text-parchment-50">
               {duel.playerCohesion}
-              {(preview.damageToPlayer > 0 || preview.playerCohesionHealed > 0) && (
+              {(preview.damageToPlayer > 0 ||
+                preview.playerCohesionHealed > 0) && (
                 <span
                   className={
                     preview.playerCohesionAfter >= duel.playerCohesion
@@ -371,6 +542,22 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             </button>
             <button
               type="button"
+              onClick={toggleAmbient}
+              className={`rounded-lg border p-1.5 transition cursor-pointer ${
+                ambientOn
+                  ? 'border-gold-400/60 bg-gold-500/20 text-gold-200'
+                  : 'border-white/[0.08] bg-obsidian-850 text-parchment-400 hover:border-gold-400/50 hover:text-gold-200'
+              }`}
+              title={
+                ambientOn
+                  ? 'Couper le bourdon rituel ambiant'
+                  : 'Activer le bourdon rituel ambiant'
+              }
+            >
+              <Music className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={toggleMute}
               className="rounded-lg border border-white/[0.08] bg-obsidian-850 p-1.5 text-parchment-300 hover:border-gold-400/50 hover:text-gold-200 cursor-pointer"
               title={muted ? 'Activer le son' : 'Couper le son'}
@@ -385,9 +572,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         </div>
       </header>
 
-      {/* Main Arena: Ritual Wheel Stage + 2-Tab Command Sidebar */}
+      <TutorialOverlay
+        step={tutorialStep}
+        onDismissIntro={dismissTutorialIntroAction}
+        onFinishTutorial={finishTutorialAction}
+      />
+
+      {/* Main Arena: Ritual Wheel Stage + 3-Tab Command Sidebar */}
       <main className="grid flex-1 grid-cols-1 gap-2.5 md:grid-cols-12">
-        {/* Left: Sanctuary Wheel Stage with Alchemical Altar Backdrop */}
+        {/* Left: Sanctuary Wheel Stage */}
         <section className="relative flex flex-col items-center justify-between overflow-hidden rounded-xl border border-gold-500/20 bg-obsidian-950 p-2 shadow-inner md:col-span-7 xl:col-span-8">
           <div className="pointer-events-none absolute inset-0">
             <img
@@ -472,7 +665,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             {selectedGrimoireRelicId ? (
               <span className="rounded-full border border-emerald-500/50 bg-emerald-950/85 px-3 py-0.5 font-medium text-emerald-200 backdrop-blur-sm">
                 Cliquez sur un sommet libre (E1–E5) pour poser{' '}
-                <strong>{duel.relics[selectedGrimoireRelicId]?.name}</strong> (1 PA)
+                <strong>{duel.relics[selectedGrimoireRelicId]?.name}</strong> (1 PA · Échap pour annuler)
               </span>
             ) : movingFromVertex !== null ? (
               <span className="rounded-full border border-gold-400/60 bg-gold-500/20 px-3 py-0.5 font-medium text-gold-200 backdrop-blur-sm">
@@ -481,7 +674,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               </span>
             ) : (
               <span className="rounded-full bg-obsidian-950/65 px-3 py-0.5 text-[11px] text-parchment-300/80 backdrop-blur-xs">
-                Sélectionnez une relique en bas pour la poser, ou cliquez sur un sommet occupé
+                Touches 1–6 : Grimoire · Z : Annuler action · Survol : résultat exact
               </span>
             )}
           </div>
@@ -494,15 +687,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               selectedDeployedVertex={selectedDeployedVertex}
               movingFromVertex={movingFromVertex}
               hoveredVertex={hoveredVertex}
+              tutorialTargetVertex={tutorialTargetVertex}
               onSelectVertex={handleSelectVertex}
               onHoverVertex={setHoveredVertex}
             />
           </div>
         </section>
 
-        {/* Right: Contextual Actions + 2-Tab Forecast + Pinned CTA */}
+        {/* Right: Contextual Actions + 3-Tab Forecast/Log + Pinned CTA */}
         <aside className="flex flex-col gap-2 md:col-span-5 xl:col-span-4">
-          {/* Top Contextual Panel: Selected Relic OR Enemy Intents */}
           {selectedRelic && selectedDeployed && selectedDeployedVertex !== null ? (
             <div className="rounded-xl border border-gold-500/45 bg-obsidian-900/95 p-3 shadow-lg">
               <div className="flex items-center justify-between gap-2">
@@ -534,7 +727,6 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 </span>
               </div>
 
-              {/* Compact Keyword Pills (hover-only explanations) */}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {selectedRelic.abilities.mint && (
                   <AbilityPill
@@ -578,10 +770,18 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                 <button
                   type="button"
-                  disabled={duel.pa < 1}
+                  disabled={
+                    duel.pa < 1 ||
+                    !isTutorialActionAllowed(tutorialStep, {
+                      kind: 'duel-command',
+                      command: 'move',
+                    })
+                  }
                   onClick={() =>
                     setMovingFromVertex((prev) =>
-                      prev === selectedDeployedVertex ? null : selectedDeployedVertex
+                      prev === selectedDeployedVertex
+                        ? null
+                        : selectedDeployedVertex
                     )
                   }
                   className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -596,7 +796,14 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
 
                 <button
                   type="button"
-                  disabled={duel.pa < 1 || selectedDeployed.ultimateChanneling}
+                  disabled={
+                    duel.pa < 1 ||
+                    selectedDeployed.ultimateChanneling ||
+                    !isTutorialActionAllowed(tutorialStep, {
+                      kind: 'duel-command',
+                      command: 'sleep',
+                    })
+                  }
                   onMouseEnter={() => setHoverAction('sleep')}
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
@@ -611,27 +818,51 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
 
                 <button
                   type="button"
-                  disabled={duel.pa < 1 || selectedDeployed.ultimateChanneling}
+                  disabled={
+                    duel.pa < scarifyCost ||
+                    selectedDeployed.ultimateChanneling ||
+                    !isTutorialActionAllowed(tutorialStep, {
+                      kind: 'duel-command',
+                      command: 'scarify',
+                    })
+                  }
                   onMouseEnter={() => setHoverAction('scarify')}
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
                     setHoverAction(null);
                     scarifyRelicAction(selectedDeployedVertex);
                   }}
-                  className="flex items-center justify-center gap-1 rounded-lg border border-blood-500/60 bg-blood-900/60 px-2 py-1.5 text-[11px] font-semibold text-blood-400 hover:border-blood-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    tutorialStep?.highlightTarget === 'action:scarify'
+                      ? 'tutorial-highlight border-gold-300 bg-blood-900/80 text-gold-100'
+                      : freeScarify
+                        ? 'border-orange-400 bg-orange-900/70 text-orange-100 hover:border-orange-300'
+                        : 'border-blood-500/60 bg-blood-900/60 text-blood-400 hover:border-blood-400'
+                  }`}
                   title={
                     selectedRelic.integrity > 50
-                      ? 'Abaisse à 50 et déclenche l’Éveil immédiat'
-                      : 'Ultime Canalisation : +3 Flux ce tour puis Rupture'
+                      ? `Abaisse à 50 et déclenche l’Éveil immédiat (${scarifyCost} PA)`
+                      : `Ultime Canalisation : +3 Flux ce tour puis Rupture (${scarifyCost} PA)`
                   }
                 >
                   <Zap className="w-3 h-3" />
                   {selectedRelic.integrity > 50 ? 'Scarif.' : 'Ultime'}
+                  {freeScarify && (
+                    <span className="font-mono text-[9px] text-gold-200">
+                      0PA
+                    </span>
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  disabled={duel.pa < 1}
+                  disabled={
+                    duel.pa < 1 ||
+                    !isTutorialActionAllowed(tutorialStep, {
+                      kind: 'duel-command',
+                      command: 'recall',
+                    })
+                  }
                   onMouseEnter={() => setHoverAction('recall')}
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
@@ -657,7 +888,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             </div>
           )}
 
-          {/* Middle 2-Tab Forecast Panel */}
+          {/* Middle 3-Tab Forecast & Log Panel */}
           <div className="flex flex-1 flex-col rounded-xl border border-white/[0.08] bg-obsidian-900/90 p-3 shadow-lg">
             {/* Segmented Tab Bar */}
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
@@ -665,7 +896,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 <button
                   type="button"
                   onClick={() => setInspectorTab('summary')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 font-display text-[10.5px] font-bold uppercase tracking-wider transition cursor-pointer ${
                     inspectorTab === 'summary'
                       ? 'bg-obsidian-800 text-gold-200 shadow-sm'
                       : 'text-parchment-400 hover:text-parchment-200'
@@ -674,7 +905,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   <Sparkles className="h-3 w-3 text-gold-300" />
                   Résumé
                   {preview.triggeredAbilities.length > 0 && (
-                    <span className="rounded bg-gold-500/20 px-1 font-mono text-[9.5px] text-gold-200">
+                    <span className="rounded bg-gold-500/20 px-1 font-mono text-[9px] text-gold-200">
                       {preview.triggeredAbilities.length}
                     </span>
                   )}
@@ -683,7 +914,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 <button
                   type="button"
                   onClick={() => setInspectorTab('wear')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 font-display text-[10.5px] font-bold uppercase tracking-wider transition cursor-pointer ${
                     inspectorTab === 'wear'
                       ? 'bg-obsidian-800 text-gold-200 shadow-sm'
                       : 'text-parchment-400 hover:text-parchment-200'
@@ -691,10 +922,29 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 >
                   Usure ({preview.relicWear.length})
                   {breakingRelics.length > 0 ? (
-                    <span className="h-2 w-2 rounded-full bg-blood-400" title="Rupture prévue" />
+                    <span
+                      className="h-2 w-2 rounded-full bg-blood-400"
+                      title="Rupture prévue"
+                    />
                   ) : awakeningRelics.length > 0 ? (
-                    <span className="h-2 w-2 rounded-full bg-orange-400" title="Éveil prévu" />
+                    <span
+                      className="h-2 w-2 rounded-full bg-orange-400"
+                      title="Éveil prévu"
+                    />
                   ) : null}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('log')}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 font-display text-[10.5px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                    inspectorTab === 'log'
+                      ? 'bg-obsidian-800 text-gold-200 shadow-sm'
+                      : 'text-parchment-400 hover:text-parchment-200'
+                  }`}
+                >
+                  <ScrollText className="h-3 w-3" />
+                  Journal
                 </button>
               </div>
 
@@ -714,7 +964,8 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                       Territoires
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-bold text-gold-200">
-                      {preview.playerControlledBefore} → {preview.playerControlledAfter}
+                      {preview.playerControlledBefore} →{' '}
+                      {preview.playerControlledAfter}
                       <span className="text-parchment-500">/5</span>
                     </div>
                   </div>
@@ -726,7 +977,9 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
                       -{preview.damageToEnemy}
                       {preview.playerPentacleResonance && (
-                        <span className="ml-1 text-[10px] text-gold-300">(+1)</span>
+                        <span className="ml-1 text-[10px] text-gold-300">
+                          (+{preview.playerPentacleBonusDamage})
+                        </span>
                       )}
                     </div>
                   </div>
@@ -749,7 +1002,6 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   </div>
                 </div>
 
-                {/* Alerts & Bonus Strip (only when non-empty) */}
                 {(breakingRelics.length > 0 ||
                   awakeningRelics.length > 0 ||
                   preview.bonusPaNextTurn > 0 ||
@@ -807,7 +1059,6 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   </div>
                 )}
 
-                {/* Triggered Special Abilities List */}
                 <div className="flex-1 space-y-1 overflow-y-auto max-h-[168px] pr-1">
                   {preview.triggeredAbilities.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-xs italic text-parchment-500">
@@ -826,8 +1077,11 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                         }`}
                       >
                         <span className="truncate">
-                          <strong className="font-display">{t.sourceName}</strong> ·{' '}
-                          <span className="font-mono text-[10px]">{t.label}</span>
+                          <strong className="font-display">{t.sourceName}</strong>{' '}
+                          ·{' '}
+                          <span className="font-mono text-[10px]">
+                            {t.label}
+                          </span>
                         </span>
                         <span className="shrink-0 text-[10px] text-parchment-300">
                           {t.detail}
@@ -846,8 +1100,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   </div>
                 )}
               </div>
-            ) : (
-              /* Wear Breakdown Tab */
+            ) : inspectorTab === 'wear' ? (
               <div className="mt-2.5 flex-1 space-y-2 overflow-y-auto max-h-[240px] pr-1">
                 {preview.relicWear.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-xs italic text-parchment-500">
@@ -925,14 +1178,41 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   ))
                 )}
               </div>
+            ) : (
+              /* Full Battle History Log Tab */
+              <div className="mt-2.5 flex-1 space-y-1.5 overflow-y-auto max-h-[240px] pr-1 text-xs">
+                {duel.log.map((entry, idx) => (
+                  <div
+                    key={`${entry.turn}-${idx}`}
+                    className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 px-2.5 py-2"
+                  >
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-gold-300">
+                      Tour {entry.turn}
+                    </div>
+                    <p className="mt-0.5 text-[11.5px] leading-snug text-parchment-200">
+                      {entry.summary}
+                    </p>
+                  </div>
+                ))}
+              </div>
             )}
 
             {/* Pinned Primary Action CTA */}
             <div className="mt-2.5 border-t border-white/[0.07] pt-2.5">
               <button
                 type="button"
+                disabled={
+                  !isTutorialActionAllowed(tutorialStep, {
+                    kind: 'duel-command',
+                    command: 'resolve',
+                  })
+                }
                 onClick={handleResolveTurn}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-4 py-2.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
+                className={`flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-4 py-2.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  tutorialStep?.highlightTarget === 'cta:resolve'
+                    ? 'tutorial-highlight'
+                    : ''
+                }`}
               >
                 <Play className="h-4 w-4 fill-current" />
                 {preview.willWin
@@ -944,10 +1224,10 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         </aside>
       </main>
 
-      {/* Bottom Tray: Visual PA Orbs + Streamlined Grimoire */}
+      {/* Bottom Tray: Visual PA Orbs + Undo/Reset Turn + Streamlined Grimoire */}
       <footer className="rounded-xl border border-white/[0.08] bg-obsidian-900/80 p-2.5 shadow-lg">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-xs font-bold uppercase tracking-wider text-parchment-200">
               Grimoire
             </h2>
@@ -977,11 +1257,57 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 {duel.pa}/{duel.maxPa} PA
               </span>
             </div>
+
+            {/* Tactical Undo / Reset Turn Buttons */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={
+                  !canUndo ||
+                  !isTutorialActionAllowed(tutorialStep, {
+                    kind: 'duel-command',
+                    command: 'undo',
+                  })
+                }
+                onClick={handleUndo}
+                title={
+                  canUndo
+                    ? `Annuler : ${lastUndoLabel} (Raccourci : Z)`
+                    : 'Aucune action à annuler ce tour'
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-obsidian-950/85 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-parchment-200 transition hover:border-gold-400/50 hover:text-gold-200 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <Undo2 className="h-3 w-3" />
+                Annuler{undoCount > 0 ? ` (${undoCount})` : ''}
+              </button>
+
+              {undoCount >= 2 &&
+                isTutorialActionAllowed(tutorialStep, {
+                  kind: 'duel-command',
+                  command: 'reset',
+                }) && (
+                <button
+                  type="button"
+                  onClick={handleResetTurn}
+                  title="Réinitialiser toutes les actions de ce tour"
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-obsidian-950/85 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-amber-200 transition hover:border-amber-300 cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Réinit. tour
+                </button>
+              )}
+            </div>
           </div>
+
           {duel.log[0] && (
-            <span className="hidden truncate text-[11px] italic text-parchment-400 md:inline">
+            <button
+              type="button"
+              onClick={() => setInspectorTab('log')}
+              className="hidden max-w-md truncate text-left text-[11px] italic text-parchment-400 hover:text-gold-200 md:inline cursor-pointer"
+              title="Ouvrir le journal complet du duel"
+            >
               Dernier tour : {duel.log[0].summary}
-            </span>
+            </button>
           )}
         </div>
 
@@ -1020,8 +1346,13 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     : undefined
                 }
                 sleeping={deployedSlot?.playerRelic?.sleeping}
-                ultimateChanneling={deployedSlot?.playerRelic?.ultimateChanneling}
+                ultimateChanneling={
+                  deployedSlot?.playerRelic?.ultimateChanneling
+                }
                 wearPreview={wear}
+                tutorialHighlight={
+                  tutorialStep?.highlightTarget === `grimoire:${entry.relicId}`
+                }
                 onClick={() => handleSelectGrimoireCard(entry.relicId)}
               />
             );

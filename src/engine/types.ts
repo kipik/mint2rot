@@ -19,6 +19,26 @@ export function isAwakenedIntegrity(integrity: number): boolean {
   return integrity > 0 && integrity <= 50;
 }
 
+export type DemonologistSealId =
+  | 'sceau-pentacle'
+  | 'sceau-orfevre'
+  | 'sceau-braise'
+  | 'sceau-kintsugi'
+  | 'sceau-martyr'
+  | 'sceau-archiviste';
+
+export type AchievementId =
+  | 'premier-eveil'
+  | 'premiere-rupture'
+  | 'maitre-kintsugi'
+  | 'premier-cercle'
+  | 'conquerant-abime'
+  | 'chasseur-demons'
+  | 'bestiaire-complet'
+  | 'collectionneur'
+  | 'serment-sang'
+  | 'eclipse-totale';
+
 export type AbilityKeyword =
   | 'egide'
   | 'ancre'
@@ -175,7 +195,15 @@ export interface WheelSlot {
   enemyRelic: EnemyRelic | null;
 }
 
-export type DemonId = 'greffier' | 'tisserande' | 'falsificateur' | 'archiviste';
+export type DemonId =
+  | 'greffier'
+  | 'encenseur'
+  | 'tisserande'
+  | 'verrier'
+  | 'falsificateur'
+  | 'collecteur'
+  | 'archiviste'
+  | 'horloger';
 
 export interface TransgressionState {
   demonId: DemonId;
@@ -187,6 +215,14 @@ export interface TransgressionState {
   falsifiedLink: { vertexId: number; direction: 'ccw' | 'cw' } | null;
   /** For Archiviste du Néant: exterior vertex id (0..4) hit by Décret d'Oubli (-1 flux, +4 wear), or null */
   oblivionVertex: number | null;
+  /** For Encenseur de Cendre: interior point id (0..4) where positive player shift is capped to +1 unless fed by an Awakened relic */
+  smotheredInteriorId: number | null;
+  /** For Verrier d'Obsidienne: exterior vertex id (0..4) where Mint relics take +6 wear and Awakened relics gain +1 Flux */
+  brittleVertex: number | null;
+  /** For Collecteur de Dîme: interior point id (0..4) demanding tribute (player control or >=1 flux) or dealing 1 direct Cohesion damage */
+  titheInteriorId: number | null;
+  /** For Horloger Astral: exterior vertex id (0..4) locked by celestial pendulum (+1 enemy CW, -1 player CCW, +3 wear; every 3rd turn enemies gain +1 CW relay) */
+  clockworkVertex: number | null;
 }
 
 export interface TelegraphedEnemyAction {
@@ -202,7 +238,7 @@ export interface TelegraphedEnemyAction {
 
 export interface DemonProfile {
   id: DemonId;
-  circle: number; // 1, 2, 3
+  circle: number; // 1, 2, 3, 4
   name: string;
   title: string;
   maxCohesion: number;
@@ -244,6 +280,9 @@ export interface InteriorPointPreview {
   incomingEnemyFlux: number;
   netFlux: number;
   invertedAffinities: boolean;
+  smothered: boolean;
+  titheMarked: boolean;
+  titheTriggered: boolean;
 }
 
 export interface WearReason {
@@ -279,6 +318,7 @@ export interface TurnPreview {
   enemyControlledAfter: number;
   playerPentacleResonance: boolean;
   enemyPentacleResonance: boolean;
+  playerPentacleBonusDamage: number;
   damageToEnemy: number;
   damageToPlayer: number;
   bonusDamageToEnemy: number;
@@ -308,8 +348,20 @@ export interface DuelLogEntry {
   summary: string;
 }
 
+export interface DuelActionSnapshot {
+  label: string;
+  pa: number;
+  relics: Record<string, RelicInstance>;
+  grimoire: GrimoireEntry[];
+  slots: WheelSlot[];
+  freeScarifyUsed: boolean;
+}
+
 export interface DuelState {
   circle: number;
+  pactLevel: number;
+  activeSealId: DemonologistSealId | null;
+  freeScarifyUsed: boolean;
   demon: DemonProfile;
   turn: number;
   pa: number;
@@ -329,6 +381,8 @@ export interface DuelState {
   enemyReserveIndex: number;
   abilityUses: Record<string, number>;
   pendingLoot: DuelBonusLoot;
+  /** Undo history stack for player actions within the current turn (cleared on resolveTurn) */
+  undoStack: DuelActionSnapshot[];
   status: 'ongoing' | 'victory' | 'defeat';
   log: DuelLogEntry[];
 }
@@ -347,6 +401,10 @@ export interface ExpeditionLoot {
 }
 
 export interface ExpeditionState {
+  seed: number;
+  pactLevel: number;
+  activeSealId: DemonologistSealId;
+  circleDemons: DemonId[];
   currentCircle: number; // 1..4
   maxCircles: number;
   squadIds: string[];
@@ -355,6 +413,8 @@ export interface ExpeditionState {
   playerCohesion: number;
   playerMaxCohesion: number;
   unsecuredLoot: ExpeditionLoot;
+  /** Pending 1-of-3 relic draft choices offered upon defeating a Circle, or null once picked */
+  pendingRelicDraft: string[] | null;
   completedCircles: number[];
   resolvedEventCircles: number[];
   activeDuel: DuelState | null;
@@ -367,5 +427,27 @@ export interface CampaignState {
   resources: WorkshopResources;
   expeditionsCompleted: number;
   expeditionsLost: number;
+  /** Deterministic route seed for the next expedition (rotates demon variants & sanctuaries) */
+  nextExpeditionSeed: number;
+  /** Highest Pact level unlocked (0..5) */
+  highestUnlockedPact: number;
+  /** Highest Pact level cleared across all 4 Circles (-1 if none yet) */
+  highestClearedPact: number;
+  /** Currently selected Pact level for launching expeditions (0..highestUnlockedPact) */
+  selectedPactLevel: number;
+  /** Unlocked major Demonologist Seals */
+  unlockedSeals: DemonologistSealId[];
+  /** Equipped major Demonologist Seal for expeditions */
+  selectedSealId: DemonologistSealId;
+  /** Unlocked occult achievements / masteries */
+  unlockedAchievements: AchievementId[];
+  /** List of DemonIds defeated at least once (for Bestiaire tracking) */
+  defeatedDemons: DemonId[];
+  /** Whether the step-by-step scripted tutorial is currently active */
+  tutorialActive?: boolean;
+  /** Whether the player has completed or skipped the tutorial at least once */
+  tutorialCompleted?: boolean;
+  /** Whether the opening tutorial welcome modal in Turn 1 has been dismissed */
+  tutorialIntroSeen?: boolean;
   activeExpedition: ExpeditionState | null;
 }

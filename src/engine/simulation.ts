@@ -1,6 +1,12 @@
 import { evaluateResonance } from './elements';
 import { formatAbilityLabel } from './keywords';
-import { EXTERIOR_LABELS, INTERIOR_LABELS, getConnectedInteriorIds, getRelayTarget } from './topology';
+import { getPactProfile } from './pacts';
+import {
+  EXTERIOR_LABELS,
+  INTERIOR_LABELS,
+  getConnectedInteriorIds,
+  getRelayTarget,
+} from './topology';
 import {
   isAwakenedFaceActive,
   isAwakenedIntegrity,
@@ -61,6 +67,9 @@ function getActivePlayerAbilities(
  * guaranteeing zero divergence between preview and actual outcome.
  */
 export function simulateTurn(duel: DuelState): TurnPreview {
+  const pact = getPactProfile(duel.pactLevel ?? 0);
+  const sealId = duel.activeSealId ?? null;
+  const softKintsugi = sealId === 'sceau-kintsugi';
   const triggeredAbilities: AbilityTriggerPreview[] = [];
   const triggeredKeys = new Set<string>();
   const pushTrigger = (entry: AbilityTriggerPreview) => {
@@ -124,6 +133,12 @@ export function simulateTurn(duel: DuelState): TurnPreview {
   const invertedId = duel.transgression.invertedInteriorId;
   const falsified = duel.transgression.falsifiedLink;
   const oblivionVertex = duel.transgression.oblivionVertex ?? null;
+  const smotheredId = duel.transgression.smotheredInteriorId ?? null;
+  const brittleVertex = duel.transgression.brittleVertex ?? null;
+  const titheId = duel.transgression.titheInteriorId ?? null;
+  const clockworkVertex = duel.transgression.clockworkVertex ?? null;
+  const horlogerSurge =
+    duel.demon.id === 'horloger' && duel.turn % 3 === 0;
 
   for (const slot of duel.slots) {
     const v = slot.vertexId;
@@ -139,6 +154,9 @@ export function simulateTurn(duel: DuelState): TurnPreview {
       deployed && !deployed.sleeping ? playerRelicByVertex[v] : null;
     const playerAwakened = playerRelic
       ? isAwakenedIntegrity(playerRelic.integrity)
+      : false;
+    const playerAwakenedFace = playerRelic
+      ? isAwakenedFaceActive(playerRelic)
       : false;
 
     const pTransmutation = getPlayerKeywordEntry(v, 'transmutation');
@@ -192,6 +210,21 @@ export function simulateTurn(duel: DuelState): TurnPreview {
       }
     }
 
+    const crystalBonus =
+      brittleVertex === v && playerRelic && playerAwakenedFace ? 1 : 0;
+    if (crystalBonus > 0 && playerRelic) {
+      pushTrigger({
+        id: `crystal-flux-${v}`,
+        sourceName: playerRelic.name,
+        vertexId: v,
+        side: 'player',
+        phase: 'awakened',
+        keyword: 'transmutation',
+        label: 'Résonance Cristalline',
+        detail: `+1 Flux d’Éveil amplifié en ${EXTERIOR_LABELS[v]}`,
+      });
+    }
+
     const enemyRelic = slot.enemyRelic;
     let enemySymbioseBonus = 0;
     if (enemyRelic) {
@@ -238,7 +271,8 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         const coreFlux = base + awakenedAdd + ultAdd;
 
         if (coreFlux > 0) {
-          const rawFlux = coreFlux + gildedAdd + symbioseBonus + fielBonus;
+          const rawFlux =
+            coreFlux + gildedAdd + symbioseBonus + fielBonus + crystalBonus;
           let res = evaluateResonance(
             playerRelic.element,
             point.element,
@@ -306,6 +340,16 @@ export function simulateTurn(duel: DuelState): TurnPreview {
           if (oblivionVertex === v && !pPerceSceau && !pTransmutation && prePFlux > 0) {
             prePFlux = Math.max(0, prePFlux - 1);
           }
+
+          if (
+            clockworkVertex === v &&
+            dir === 'ccw' &&
+            !pPerceSceau &&
+            !pTransmutation &&
+            prePFlux > 0
+          ) {
+            prePFlux = Math.max(0, prePFlux - 1);
+          }
         }
       }
 
@@ -333,8 +377,13 @@ export function simulateTurn(duel: DuelState): TurnPreview {
               detail: `Ignore l’opposition sur ${INTERIOR_LABELS[interiorId]}`,
             });
           }
+          const clockworkEnemyBonus =
+            clockworkVertex === v && dir === 'cw' ? 1 : 0;
           eResKind = res.kind;
-          preEFlux = Math.max(0, eBase + enemySymbioseBonus + res.fluxDelta);
+          preEFlux = Math.max(
+            0,
+            eBase + enemySymbioseBonus + clockworkEnemyBonus + res.fluxDelta
+          );
         }
       }
 
@@ -451,30 +500,33 @@ export function simulateTurn(duel: DuelState): TurnPreview {
       }
     }
 
-    if (
-      enemyRelic &&
-      enemyRelic.awakened &&
-      eFlux > 0 &&
-      enemyRelic.relayPower > 0
-    ) {
+    if (enemyRelic && eFlux > 0) {
       const rDir = enemyRelic.relayDirection;
-      if (rDir === pl.direction || rDir === 'both') {
+      const baseRelay =
+        enemyRelic.awakened &&
+        enemyRelic.relayPower > 0 &&
+        (rDir === pl.direction || rDir === 'both')
+          ? enemyRelic.relayPower
+          : 0;
+      const surgeRelay = horlogerSurge && pl.direction === 'cw' ? 1 : 0;
+      const totalRelayPower = baseRelay + surgeRelay;
+
+      if (totalRelayPower > 0) {
         const toInteriorId = getRelayTarget(pl.interiorId, pl.direction);
-        const power = enemyRelic.relayPower;
-        incomingEnemyFlux[toInteriorId] += power;
+        incomingEnemyFlux[toInteriorId] += totalRelayPower;
         relays.push({
           fromInteriorId: pl.interiorId,
           toInteriorId,
           direction: pl.direction,
           side: 'enemy',
-          power,
+          power: totalRelayPower,
         });
       }
     }
   }
 
   // =========================================================================
-  // 3. Update Interior Point Gauges (with Ancre) & Ownership
+  // 3. Update Interior Point Gauges (with Ancre, Encens, Dîme) & Ownership
   // =========================================================================
   const interiorPoints: InteriorPointPreview[] = duel.interiorPoints.map(
     (pt) => {
@@ -485,10 +537,15 @@ export function simulateTurn(duel: DuelState): TurnPreview {
 
       let playerAnchor = 0;
       let enemyAnchor = 0;
+      let fedByAwakenedPlayerRelic = false;
       const connectedLinks = links.filter((l) => l.interiorId === pt.id);
 
       for (const l of connectedLinks) {
         if (l.playerFlux > 0) {
+          const pr = playerRelicByVertex[l.vertexId];
+          if (pr && isAwakenedFaceActive(pr)) {
+            fedByAwakenedPlayerRelic = true;
+          }
           const ancre = getPlayerKeywordEntry(l.vertexId, 'ancre');
           if (ancre) {
             playerAnchor += sumPlayerKeyword(l.vertexId, 'ancre');
@@ -547,18 +604,40 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         }
       }
 
+      const isSmothered = smotheredId === pt.id;
+      if (isSmothered && shift > 1 && !fedByAwakenedPlayerRelic) {
+        shift = 1;
+        pushTrigger({
+          id: `smothered-${pt.id}`,
+          sourceName: duel.demon.name,
+          vertexId: 0,
+          side: 'enemy',
+          phase: 'enemy',
+          keyword: 'ancre',
+          label: 'Encens Suffocant',
+          detail: `Poussée alliée bridée à +1 sur ${INTERIOR_LABELS[pt.id]}`,
+        });
+      }
+
       const gaugeAfter = clamp(pt.gauge + shift, -3, 3);
+      const ownerAfter = ownerFromGauge(gaugeAfter);
+      const titheMarked = titheId === pt.id;
+      const titheTriggered = titheMarked && ownerAfter !== 'player' && pIn === 0;
+
       return {
         id: pt.id,
         element: pt.element,
         gaugeBefore: pt.gauge,
         gaugeAfter,
         ownerBefore: pt.owner,
-        ownerAfter: ownerFromGauge(gaugeAfter),
+        ownerAfter,
         incomingPlayerFlux: pIn,
         incomingEnemyFlux: eIn,
         netFlux: net,
         invertedAffinities: invertedId === pt.id,
+        smothered: isSmothered && !fedByAwakenedPlayerRelic,
+        titheMarked,
+        titheTriggered,
       };
     }
   );
@@ -579,9 +658,27 @@ export function simulateTurn(duel: DuelState): TurnPreview {
 
   const playerPentacleResonance = playerControlledAfter >= 3;
   const enemyPentacleResonance = enemyControlledAfter >= 3;
+  const playerPentacleBonusDamage = playerPentacleResonance
+    ? sealId === 'sceau-pentacle'
+      ? 2
+      : 1
+    : 0;
+
+  if (playerPentacleResonance && sealId === 'sceau-pentacle') {
+    pushTrigger({
+      id: 'seal-pentacle-bonus',
+      sourceName: 'Sceau du Pentacle',
+      vertexId: 0,
+      side: 'player',
+      phase: 'awakened',
+      keyword: 'siphon',
+      label: 'Pentacle Souverain',
+      detail: 'Résonance amplifiée (+2 dégâts au lieu de +1)',
+    });
+  }
 
   // =========================================================================
-  // 4. Material Wear, Égide, Enemy Fiel, Purge, Osmose & Rupture-Héritage
+  // 4. Material Wear, Égide, Sceaux, Enemy Fiel, Purge, Osmose & Héritage
   // =========================================================================
   const relicWear: RelicWearPreview[] = [];
   const maintenanceByVertex = new Map<number, boolean>();
@@ -637,29 +734,51 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         );
       maintenanceByVertex.set(v, isPureMaintenance);
 
+      const gildedRigidPenalty = relic.gilded && !softKintsugi ? 3 : 0;
+
       if (isPureMaintenance) {
         reasons.push({
           label: 'Maintien de territoire (non contesté)',
           delta: 0,
         });
       } else {
-        const pressureWear = relic.gilded ? 11 : 8;
+        const pressureWear = 8 + gildedRigidPenalty + pact.extraPressureWear;
         rawWear += pressureWear;
+        const pressureLabel =
+          pact.extraPressureWear > 0
+            ? relic.gilded
+              ? softKintsugi
+                ? `Pression active (Or souple · Pacte ${pact.roman})`
+                : `Pression active (Or · Pacte ${pact.roman})`
+              : `Pression active (Pacte ${pact.roman})`
+            : relic.gilded
+              ? softKintsugi
+                ? 'Pression active (Or souple)'
+                : 'Pression active (Or rigide)'
+              : 'Pression active';
         reasons.push({
-          label: relic.gilded
-            ? 'Pression active (Or rigide)'
-            : 'Pression active',
+          label: pressureLabel,
           delta: -pressureWear,
         });
       }
 
       if (hasFriction) {
-        const frictionWear = relic.gilded ? 13 : 10;
+        const frictionWear = 10 + gildedRigidPenalty + pact.extraFrictionWear;
         rawWear += frictionWear;
+        const frictionLabel =
+          pact.extraFrictionWear > 0
+            ? relic.gilded
+              ? softKintsugi
+                ? `Friction face-à-face (Or souple · Pacte ${pact.roman})`
+                : `Friction face-à-face (Or · Pacte ${pact.roman})`
+              : `Friction face-à-face (Pacte ${pact.roman})`
+            : relic.gilded
+              ? softKintsugi
+                ? 'Friction face-à-face (Or souple)'
+                : 'Friction face-à-face (Or rigide)'
+              : 'Friction face-à-face';
         reasons.push({
-          label: relic.gilded
-            ? 'Friction face-à-face (Or rigide)'
-            : 'Friction face-à-face',
+          label: frictionLabel,
           delta: -frictionWear,
         });
 
@@ -743,6 +862,38 @@ export function simulateTurn(duel: DuelState): TurnPreview {
           label: 'Décret d’Oubli',
           delta: -4,
         });
+      }
+
+      if (brittleVertex === v && !isAwakenedFaceActive(relic)) {
+        rawWear += 6;
+        reasons.push({
+          label: 'Résonance Cristalline (Mint)',
+          delta: -6,
+        });
+      }
+
+      if (clockworkVertex === v && !pPerceSceau && !pTransmutation) {
+        rawWear += 3;
+        reasons.push({
+          label: 'Engrenage Céleste',
+          delta: -3,
+        });
+      }
+
+      // Sceau de Cendre Ardente: -2 wear on Awakened relics (<= 50)
+      if (
+        sealId === 'sceau-braise' &&
+        isAwakenedIntegrity(relic.integrity) &&
+        rawWear > 0
+      ) {
+        const braiseMit = Math.min(rawWear, 2);
+        rawWear -= braiseMit;
+        if (braiseMit > 0) {
+          reasons.push({
+            label: 'Sceau de Cendre (-2)',
+            delta: braiseMit,
+          });
+        }
       }
 
       // Égide mitigation (self + adjacent active relics)
@@ -924,7 +1075,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         other.shieldGranted += 10;
         other.sleeveRemainingAfter += 10;
         other.reasons.push({
-          label: `Gaine d’Héritage (+10)`,
+          label: 'Gaine d’Héritage (+10)',
           delta: 10,
         });
         affected += 1;
@@ -954,7 +1105,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         if (rem > 0) {
           other.taintRemoved += 1;
           other.reasons.push({
-            label: `Purge de Rupture (-1 Souillure)`,
+            label: 'Purge de Rupture (-1 Souillure)',
             delta: 0,
           });
         }
@@ -972,7 +1123,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
   }
 
   // =========================================================================
-  // 5. End-of-Turn Effects (Siphon, Baume, Alchimie, Ruptures) & Cohesion
+  // 5. End-of-Turn Effects (Siphon, Baume, Alchimie, Dîme, Ruptures) & Cohesion
   // =========================================================================
   let bonusDamageToEnemy = 0;
   let bonusDamageToPlayer = 0;
@@ -1087,12 +1238,45 @@ export function simulateTurn(duel: DuelState): TurnPreview {
     }
   }
 
-  // Rupture end-of-turn triggers
+  for (const pt of interiorPoints) {
+    if (pt.titheTriggered) {
+      bonusDamageToPlayer += 1;
+      pushTrigger({
+        id: `tithe-e-${pt.id}`,
+        sourceName: duel.demon.name,
+        vertexId: 0,
+        side: 'enemy',
+        phase: 'enemy',
+        keyword: 'siphon',
+        label: 'Dîme Sanglante',
+        detail: `+1 dégât direct (aucun tribut sur ${INTERIOR_LABELS[pt.id]})`,
+      });
+    }
+  }
+
+  // Rupture end-of-turn triggers (+ Sceau du Martyre bonus)
   for (const w of relicWear) {
     if (!w.willBreak) continue;
     const breakingRelic = duel.relics[w.relicId];
-    const rupture = breakingRelic?.abilities.rupture;
-    if (!breakingRelic || !rupture) continue;
+    if (!breakingRelic) continue;
+
+    if (sealId === 'sceau-martyr') {
+      bonusDamageToEnemy += 2;
+      bonusLoot.essence += 15;
+      pushTrigger({
+        id: `seal-martyr-${w.vertexId}`,
+        sourceName: 'Sceau du Martyre',
+        vertexId: w.vertexId,
+        side: 'player',
+        phase: 'rupture',
+        keyword: 'martyre',
+        label: 'Éclats Vengeurs',
+        detail: `${breakingRelic.name} : +2 dégâts directs & +15 Essence`,
+      });
+    }
+
+    const rupture = breakingRelic.abilities.rupture;
+    if (!rupture) continue;
 
     if (rupture.keyword === 'martyre') {
       const val = rupture.value ?? 2;
@@ -1157,9 +1341,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
   }
 
   const damageToEnemy =
-    playerControlledAfter +
-    (playerPentacleResonance ? 1 : 0) +
-    bonusDamageToEnemy;
+    playerControlledAfter + playerPentacleBonusDamage + bonusDamageToEnemy;
   const damageToPlayer =
     enemyControlledAfter +
     (enemyPentacleResonance ? 1 : 0) +
@@ -1182,6 +1364,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
     enemyControlledAfter,
     playerPentacleResonance,
     enemyPentacleResonance,
+    playerPentacleBonusDamage,
     damageToEnemy,
     damageToPlayer,
     bonusDamageToEnemy,

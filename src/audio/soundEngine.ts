@@ -1,4 +1,4 @@
-type SoundKind =
+export type SoundKind =
   | 'deploy'
   | 'move'
   | 'scarify'
@@ -8,14 +8,24 @@ type SoundKind =
   | 'purify'
   | 'victory'
   | 'defeat'
+  | 'undo'
+  | 'seal'
   | 'click';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private droneNodes: {
+    osc1: OscillatorNode;
+    osc2: OscillatorNode;
+    lfo: OscillatorNode;
+    masterGain: GainNode;
+  } | null = null;
+
   public muted: boolean = false;
+  public ambientEnabled: boolean = false;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -31,7 +41,77 @@ class SoundEngine {
     return this.ctx;
   }
 
+  public setMuted(nextMuted: boolean): void {
+    this.muted = nextMuted;
+    this.syncAmbientDrone();
+  }
+
+  public setAmbientEnabled(enabled: boolean): void {
+    this.ambientEnabled = enabled;
+    this.syncAmbientDrone();
+  }
+
+  private syncAmbientDrone(): void {
+    const shouldPlay = this.ambientEnabled && !this.muted;
+    if (!shouldPlay) {
+      if (this.droneNodes && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.droneNodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+      }
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    if (!this.droneNodes) {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const masterGain = ctx.createGain();
+
+      // Warm dark ritual fifth: D2 (73.42 Hz) + A2 (110 Hz) through a gentle lowpass filter
+      osc1.type = 'triangle';
+      osc1.frequency.value = 73.42;
+      osc2.type = 'sine';
+      osc2.frequency.value = 110.0;
+
+      filter.type = 'lowpass';
+      filter.frequency.value = 210;
+      filter.Q.value = 1.4;
+
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.11;
+      lfoGain.gain.value = 65;
+
+      masterGain.gain.value = 0.0001;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      osc1.start();
+      osc2.start();
+      lfo.start();
+
+      this.droneNodes = { osc1, osc2, lfo, masterGain };
+    }
+
+    this.droneNodes.masterGain.gain.setTargetAtTime(
+      0.022,
+      ctx.currentTime,
+      0.4
+    );
+  }
+
   public play(kind: SoundKind): void {
+    if (this.muted) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -64,6 +144,14 @@ class SoundEngine {
     switch (kind) {
       case 'click':
         playTone(420, 280, 0.06, 'triangle', 0.04);
+        break;
+      case 'undo':
+        playTone(340, 520, 0.09, 'sine', 0.045);
+        playTone(520, 390, 0.08, 'triangle', 0.03, 0.04);
+        break;
+      case 'seal':
+        playTone(220, 220, 0.26, 'sine', 0.065);
+        playTone(330, 440, 0.28, 'triangle', 0.045, 0.04);
         break;
       case 'deploy':
         playTone(180, 110, 0.14, 'triangle', 0.09);

@@ -1,22 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_DEMONS_ORDERED,
+  getExpeditionDemons,
+} from './demons';
+import {
+  canUndoDuelAction,
   createDuelState,
   deployRelic,
+  isNextScarifyFree,
   isRelicReadyInGrimoire,
   moveRelic,
   recallRelic,
+  resetDuelTurn,
   resolveTurn,
   scarifyRelic,
   toggleSleepRelic,
+  undoDuelAction,
 } from './duel';
 import { evaluateResonance } from './elements';
-import { applyInterCircleChoice, getInterCircleEvent } from './events';
+import {
+  INTER_CIRCLE_EVENT_POOLS,
+  applyInterCircleChoice,
+  getInterCircleEvent,
+} from './events';
+import { scaleDemonCohesionForPact, scaleRewardForPact } from './pacts';
 import {
   RELIC_TEMPLATES,
   createRelicInstance,
   createStarterCollection,
   getRelicTemplateById,
 } from './relics';
+import { STARTER_SEAL_IDS, syncAchievementsAndSeals } from './seals';
+import {
+  TUTORIAL_RELIC_BASALTE,
+  TUTORIAL_RELIC_BRASIER,
+  TUTORIAL_RELIC_FIOLE,
+  acknowledgeTutorialIntro,
+  completeTutorial,
+  createTutorialCampaign,
+  getTutorialStep,
+  isTutorialActionAllowed,
+} from './tutorial';
 import { simulateTurn } from './simulation';
 import type { CampaignState } from './types';
 import {
@@ -28,14 +52,21 @@ import {
 import { migrateCampaignState } from '../store/gameStore';
 import {
   COSTS,
+  chooseRelicDraft,
+  cycleExpeditionSeed,
   descendToNextCircle,
   extractToWorkshop,
   forgeNextRelic,
+  forgeRelicByTemplate,
+  getForgeableChoices,
   gildRelic,
   purifyRelic,
   reconstructRelic,
+  setSelectedPactLevel,
+  setSelectedSeal,
   sleeveRelic,
   startExpedition,
+  toggleSquadMember,
   updateActiveDuel,
 } from './workshop';
 
@@ -51,6 +82,14 @@ function makeBaseCampaign(): CampaignState {
     },
     expeditionsCompleted: 0,
     expeditionsLost: 0,
+    nextExpeditionSeed: 0,
+    highestUnlockedPact: 0,
+    highestClearedPact: -1,
+    selectedPactLevel: 0,
+    unlockedSeals: [...STARTER_SEAL_IDS],
+    selectedSealId: 'sceau-pentacle',
+    unlockedAchievements: [],
+    defeatedDemons: [],
     activeExpedition: null,
   };
 }
@@ -767,5 +806,674 @@ describe('Mint to Rot — Deterministic Core Engine', () => {
     const migrated = migrateCampaignState(legacy);
     expect(migrated.activeExpedition!.resolvedEventCircles).toEqual([]);
     expect(migrated.activeExpedition!.activeDuel!.transgression.oblivionVertex).toBeNull();
+  });
+
+  it('rotates deterministically across all 16 combinations of the 8 Demons and models the 4 new Transgressions', () => {
+    expect(ALL_DEMONS_ORDERED.length).toBe(8);
+    expect(getExpeditionDemons(0)).toEqual([
+      'greffier',
+      'tisserande',
+      'falsificateur',
+      'archiviste',
+    ]);
+
+    const seenRoutes = new Set<string>();
+    for (let seed = 0; seed < 16; seed += 1) {
+      seenRoutes.add(getExpeditionDemons(seed).join(','));
+    }
+    expect(seenRoutes.size).toBe(16);
+
+    const brasier = createRelicInstance(getRelicTemplateById('brasier-scelle')!, 'p-bra');
+
+    // 1. Encenseur (Circle 1B): caps Mint shift on I0 to +1, pierced when Awakened
+    let dEnc = createDuelState(
+      1,
+      { 'p-bra': brasier },
+      ['p-bra'],
+      10,
+      10,
+      { demonId: 'encenseur' }
+    );
+    dEnc = {
+      ...dEnc,
+      slots: dEnc.slots.map((s) => ({ ...s, enemyRelic: null })),
+    };
+    dEnc = deployRelic(dEnc, 'p-bra', 0); // Mint Brasier -> I0 (Feu) sends 3 flux, capped to +1!
+    const pEncMint = simulateTurn(dEnc);
+    expect(pEncMint.interiorPoints[0].smothered).toBe(true);
+    expect(pEncMint.interiorPoints[0].gaugeAfter).toBe(1);
+
+    dEnc = scarifyRelic(dEnc, 0); // Awakened at 50 -> pierces Encens Suffocant (+3 full shift)!
+    const pEncAwk = simulateTurn(dEnc);
+    expect(pEncAwk.interiorPoints[0].smothered).toBe(false);
+    expect(pEncAwk.interiorPoints[0].gaugeAfter).toBe(3);
+
+    // 2. Verrier (Circle 2B): +6 wear on Mint at brittleVertex, +1 Flux and 0 extra wear when Awakened
+    const mintBrasier = createRelicInstance(getRelicTemplateById('brasier-scelle')!, 'v-bra');
+    let dVer = createDuelState(
+      2,
+      { 'v-bra': mintBrasier },
+      ['v-bra'],
+      10,
+      10,
+      { demonId: 'verrier' }
+    );
+    const brittleV = dVer.transgression.brittleVertex!;
+    dVer = {
+      ...dVer,
+      slots: dVer.slots.map((s) => ({ ...s, enemyRelic: null })),
+    };
+    dVer = deployRelic(dVer, 'v-bra', brittleV);
+    const pVerMint = simulateTurn(dVer);
+    const verMintWear = pVerMint.relicWear[0];
+    expect(
+      verMintWear.reasons.some((r) => r.label.includes('Résonance Cristalline'))
+    ).toBe(true);
+
+    dVer = scarifyRelic(dVer, brittleV); // Awakened -> no crystalline wear, +1 Flux!
+    const pVerAwk = simulateTurn(dVer);
+    expect(
+      pVerAwk.relicWear[0].reasons.some((r) =>
+        r.label.includes('Résonance Cristalline')
+      )
+    ).toBe(false);
+    expect(
+      pVerAwk.triggeredAbilities.some((t) => t.label === 'Résonance Cristalline')
+    ).toBe(true);
+
+    // 3. Collecteur (Circle 3B): Dîme Sanglante deals +1 direct Cohesion damage if tithe point has 0 player flux & isn't player-owned
+    let dCol = createDuelState(
+      3,
+      { 'v-bra': mintBrasier },
+      ['v-bra'],
+      10,
+      10,
+      { demonId: 'collecteur' }
+    );
+    dCol = {
+      ...dCol,
+      slots: dCol.slots.map((s) => ({ ...s, enemyRelic: null })),
+    };
+    const titheId = dCol.transgression.titheInteriorId!; // Turn 1 -> (1+1)%5 = 2 (I3)
+    const pColUnpaid = simulateTurn(dCol);
+    expect(pColUnpaid.interiorPoints[titheId].titheTriggered).toBe(true);
+    expect(pColUnpaid.bonusDamageToPlayer).toBe(1);
+
+    // Deploying on vertex titheId sends CCW flux directly into titheId -> negates Tithe!
+    const dColPaid = deployRelic(dCol, 'v-bra', titheId);
+    const pColPaid = simulateTurn(dColPaid);
+    expect(pColPaid.interiorPoints[titheId].titheTriggered).toBe(false);
+    expect(pColPaid.bonusDamageToPlayer).toBe(0);
+
+    // 4. Horloger (Circle 4B): clockworkVertex penalty + Turn 3 global CW enemy relay surge
+    let dHor = createDuelState(
+      4,
+      { 'v-bra': mintBrasier },
+      ['v-bra'],
+      20,
+      20,
+      { demonId: 'horloger' }
+    );
+    dHor = resolveTurn(dHor); // Turn 2
+    dHor = resolveTurn(dHor); // Turn 3 (multiple of 3 -> surge!)
+    expect(dHor.turn).toBe(3);
+    const pHorT3 = simulateTurn(dHor);
+    expect(
+      pHorT3.relays.some((r) => r.side === 'enemy' && r.direction === 'cw')
+    ).toBe(true);
+    const resHorT3 = resolveTurn(dHor);
+    expect(resHorT3.playerCohesion).toBe(pHorT3.playerCohesionAfter);
+    expect(resHorT3.enemyCohesion).toBe(pHorT3.enemyCohesionAfter);
+  });
+
+  it('supports 1-of-3 Relic Draft, Orfèvre Tribute conversion, and 1-of-3 Workshop Forge selection', () => {
+    let campaign = makeBaseCampaign();
+    campaign = startExpedition(campaign);
+
+    // Win Circle 1 -> offers 3 Relic Draft choices
+    campaign = updateActiveDuel(campaign, {
+      ...campaign.activeExpedition!.activeDuel!,
+      status: 'victory',
+    });
+    const draft1 = campaign.activeExpedition!.pendingRelicDraft!;
+    expect(draft1).not.toBeNull();
+    expect(draft1.length).toBe(3);
+    expect(new Set(draft1).size).toBe(3);
+
+    // Pick the 2nd choice explicitly
+    const pickedTemplateId = draft1[1];
+    campaign = chooseRelicDraft(campaign, pickedTemplateId);
+    expect(campaign.activeExpedition!.pendingRelicDraft).toBeNull();
+    expect(campaign.activeExpedition!.unsecuredLoot.newRelicIds).toEqual([
+      pickedTemplateId,
+    ]);
+
+    // Descend to Circle 2 and win -> convert draft into Tribut d'Orfèvre (+30 Essence, +20 Gold)
+    campaign = descendToNextCircle(campaign);
+    campaign = updateActiveDuel(campaign, {
+      ...campaign.activeExpedition!.activeDuel!,
+      status: 'victory',
+    });
+    const essBefore = campaign.activeExpedition!.unsecuredLoot.essence;
+    const goldBefore = campaign.activeExpedition!.unsecuredLoot.goldPowder;
+    campaign = chooseRelicDraft(campaign, 'tribute');
+    expect(campaign.activeExpedition!.pendingRelicDraft).toBeNull();
+    expect(campaign.activeExpedition!.unsecuredLoot.essence).toBe(
+      essBefore + 30
+    );
+    expect(campaign.activeExpedition!.unsecuredLoot.goldPowder).toBe(
+      goldBefore + 20
+    );
+
+    // Extract -> advances nextExpeditionSeed and banks the chosen relic
+    campaign = extractToWorkshop(campaign);
+    expect(campaign.nextExpeditionSeed).toBe(1);
+    expect(
+      Object.values(campaign.collection).some(
+        (r) => r.templateId === pickedTemplateId
+      )
+    ).toBe(true);
+
+    // Workshop 1-of-3 Forge blueprint selection
+    const forgeChoices = getForgeableChoices(campaign);
+    expect(forgeChoices.length).toBe(3);
+    const targetForge = forgeChoices[2];
+    campaign = forgeRelicByTemplate(campaign, targetForge.templateId);
+    expect(
+      Object.values(campaign.collection).some(
+        (r) => r.templateId === targetForge.templateId
+      )
+    ).toBe(true);
+  });
+
+  it('rotates through the 9 Inter-Circle Sanctuaries across seeds and applies variant choices', () => {
+    expect(INTER_CIRCLE_EVENT_POOLS[1].length).toBe(3);
+    expect(INTER_CIRCLE_EVENT_POOLS[2].length).toBe(3);
+    expect(INTER_CIRCLE_EVENT_POOLS[3].length).toBe(3);
+
+    expect(getInterCircleEvent(1, 0)!.id).toBe('autel-soufre');
+    expect(getInterCircleEvent(1, 1)!.id).toBe('fontaine-mercure');
+    expect(getInterCircleEvent(1, 2)!.id).toBe('brasero-penitents');
+
+    // Run seed 2 -> Circle 1 offers Brasero des Pénitents
+    let campaign = makeBaseCampaign();
+    campaign = cycleExpeditionSeed(cycleExpeditionSeed(campaign));
+    expect(campaign.nextExpeditionSeed).toBe(2);
+    campaign = startExpedition(campaign);
+    campaign = updateActiveDuel(campaign, {
+      ...campaign.activeExpedition!.activeDuel!,
+      status: 'victory',
+    });
+
+    const essBefore = campaign.activeExpedition!.unsecuredLoot.essence;
+    campaign = applyInterCircleChoice(campaign, 'brasero-double-awaken');
+    expect(campaign.activeExpedition!.unsecuredLoot.essence).toBe(
+      essBefore + 35
+    );
+    const awakenedAt50 = Object.values(
+      campaign.activeExpedition!.expeditionRelics
+    ).filter((r) => r.integrity === 50);
+    expect(awakenedAt50.length).toBe(2);
+  });
+
+  it('unlocks Pact Ascension levels on Circle 4 triumph and applies cumulative Pact I..V rules', () => {
+    let campaign = makeBaseCampaign();
+    campaign = startExpedition(campaign);
+
+    // Clear all 4 Circles at Pact 0 -> unlocks Pact I
+    for (let c = 1; c <= 4; c += 1) {
+      campaign = updateActiveDuel(campaign, {
+        ...campaign.activeExpedition!.activeDuel!,
+        status: 'victory',
+      });
+      if (c < 4) {
+        campaign = descendToNextCircle(campaign);
+      }
+    }
+    expect(campaign.activeExpedition!.phase).toBe('victory');
+    campaign = extractToWorkshop(campaign);
+    expect(campaign.highestClearedPact).toBe(0);
+    expect(campaign.highestUnlockedPact).toBe(1);
+
+    // Verify Pact V cumulative mechanics when unlocked
+    campaign = {
+      ...campaign,
+      highestUnlockedPact: 5,
+    };
+    campaign = setSelectedPactLevel(campaign, 5);
+    expect(campaign.selectedPactLevel).toBe(5);
+
+    campaign = startExpedition(campaign);
+    const exp5 = campaign.activeExpedition!;
+    // Pact IV: player max Cohesion reduced from 10 to 8
+    expect(exp5.playerMaxCohesion).toBe(8);
+
+    const duel5 = exp5.activeDuel!;
+    // Pact I: enemy max Cohesion +25%
+    expect(duel5.enemyMaxCohesion).toBe(
+      scaleDemonCohesionForPact(duel5.demon.maxCohesion, 5)
+    );
+    // Pact III: Circle 1 Turn 1 deploys 2 enemy relics, first one Awakened
+    const activeEnemiesT1 = duel5.slots.filter((s) => s.enemyRelic !== null);
+    expect(activeEnemiesT1.length).toBe(2);
+    expect(activeEnemiesT1.some((s) => s.enemyRelic!.awakened)).toBe(true);
+
+    // Pact II (+2 pressure wear = 10) & Pact V (+2 friction wear = 12)
+    const enemySlot = activeEnemiesT1[0];
+    const readyRelicId = exp5.squadIds[2]; // fiole-stygienne (no Égide)
+    let dWear = deployRelic(duel5, readyRelicId, enemySlot.vertexId);
+    const pWear = simulateTurn(dWear);
+    const fioleWear = pWear.relicWear.find((w) => w.relicId === readyRelicId)!;
+    expect(
+      fioleWear.reasons.some(
+        (r) => r.label.includes('Pression active') && r.delta === -10
+      )
+    ).toBe(true);
+    expect(
+      fioleWear.reasons.some(
+        (r) => r.label.includes('Friction') && r.delta === -12
+      )
+    ).toBe(true);
+
+    // Pact V Turn 3 auto-exalt + Pact IV (+1 inter-circle heal) & Pact V (+80% loot)
+    dWear = resolveTurn(dWear); // Turn 2
+    dWear = resolveTurn(dWear); // Turn 3 -> auto-exalt intent present!
+    expect(dWear.enemyIntents.some((i) => i.kind === 'reinforce')).toBe(true);
+
+    campaign = updateActiveDuel(campaign, {
+      ...dWear,
+      playerCohesion: 4,
+      status: 'victory',
+    });
+    expect(campaign.activeExpedition!.unsecuredLoot.essence).toBe(
+      scaleRewardForPact(dWear.demon.rewardEssence, 5) +
+        dWear.pendingLoot.essence
+    );
+    campaign = descendToNextCircle(campaign);
+    // Pact IV: +1 Cohesion heal between circles (4 -> 5)
+    expect(campaign.activeExpedition!.playerCohesion).toBe(5);
+  });
+
+  it('supports single-step Undo and full Reset Turn before resolveTurn, clearing undoStack on resolution', () => {
+    const { collection, squadIds } = createStarterCollection();
+    let duel = createDuelState(1, collection, squadIds, 10, 10);
+    expect(canUndoDuelAction(duel)).toBe(false);
+
+    duel = deployRelic(duel, squadIds[0], 0); // 2 PA
+    duel = scarifyRelic(duel, 0); // 1 PA, integrity 50, 1 scar
+    duel = moveRelic(duel, 0, 4); // 0 PA
+    expect(duel.pa).toBe(0);
+    expect(duel.undoStack.length).toBe(3);
+    expect(duel.relics[squadIds[0]].integrity).toBe(50);
+
+    // Single undo reverts Move (back on vertex 0, 1 PA)
+    duel = undoDuelAction(duel);
+    expect(duel.pa).toBe(1);
+    expect(duel.slots[0].playerRelic?.relicId).toBe(squadIds[0]);
+    expect(duel.slots[4].playerRelic).toBeNull();
+
+    // Reset turn reverts all remaining actions back to start of turn (3 PA, 100 integrity, 0 scars)
+    duel = resetDuelTurn(duel);
+    expect(canUndoDuelAction(duel)).toBe(false);
+    expect(duel.pa).toBe(3);
+    expect(duel.slots[0].playerRelic).toBeNull();
+    expect(duel.relics[squadIds[0]].integrity).toBe(100);
+    expect(duel.relics[squadIds[0]].scars.length).toBe(0);
+
+    // Resolving turn clears undoStack
+    duel = deployRelic(duel, squadIds[0], 2);
+    expect(duel.undoStack.length).toBe(1);
+    duel = resolveTurn(duel);
+    expect(duel.undoStack.length).toBe(0);
+  });
+
+  it('implements all 6 Major Demonologist Seals and deterministic Achievement unlocking', () => {
+    const { collection, squadIds } = createStarterCollection();
+
+    // 1. Sceau de l'Orfèvre: +5 starting Gaine on all intact squad relics
+    const dOrfevre = createDuelState(1, collection, squadIds, 10, 10, {
+      sealId: 'sceau-orfevre',
+    });
+    for (const id of squadIds) {
+      expect(dOrfevre.relics[id].sleeved).toBe(true);
+      expect(dOrfevre.relics[id].sleeveShield).toBe(5);
+    }
+
+    // 2. Sceau de l'Archiviste: 4 PA on Turn 1 & all 6 relics ready immediately on Turn 1
+    const dArch = createDuelState(1, collection, squadIds, 10, 10, {
+      sealId: 'sceau-archiviste',
+    });
+    expect(dArch.pa).toBe(4);
+    expect(
+      squadIds.filter((id) => isRelicReadyInGrimoire(dArch, id)).length
+    ).toBe(6);
+
+    // 3. Sceau de Cendre Ardente: 1st Scarification costs 0 PA (reversible via Undo) & -2 wear on Awakened relics
+    let dBraise = createDuelState(1, collection, squadIds, 10, 10, {
+      sealId: 'sceau-braise',
+    });
+    dBraise = {
+      ...dBraise,
+      slots: dBraise.slots.map((s) => ({ ...s, enemyRelic: null })),
+    };
+    expect(isNextScarifyFree(dBraise)).toBe(true);
+    dBraise = deployRelic(dBraise, squadIds[2], 0); // fiole-stygienne (no Égide), PA: 3 -> 2
+    dBraise = scarifyRelic(dBraise, 0); // 0 PA! PA stays 2!
+    expect(dBraise.pa).toBe(2);
+    expect(isNextScarifyFree(dBraise)).toBe(false);
+    const pBraise = simulateTurn(dBraise);
+    expect(
+      pBraise.relicWear[0].reasons.some((r) =>
+        r.label.includes('Sceau de Cendre (-2)')
+      )
+    ).toBe(true);
+
+    // Undo restores freeScarifyUsed = false!
+    const undoneBraise = undoDuelAction(dBraise);
+    expect(isNextScarifyFree(undoneBraise)).toBe(true);
+
+    // 4. Sceau d'Or Vivant: removes the +3 rigid Kintsugi wear penalty on gilded relics
+    const gildedFiole = createRelicInstance(
+      getRelicTemplateById('fiole-stygienne')!,
+      'g-fio'
+    );
+    gildedFiole.gilded = true;
+    gildedFiole.integrity = 80;
+    let dKint = createDuelState(
+      1,
+      { 'g-fio': gildedFiole },
+      ['g-fio'],
+      10,
+      10,
+      { sealId: 'sceau-kintsugi' }
+    );
+    dKint = {
+      ...dKint,
+      slots: dKint.slots.map((s) => ({ ...s, enemyRelic: null })),
+    };
+    dKint = deployRelic(dKint, 'g-fio', 0);
+    const pKint = simulateTurn(dKint);
+    expect(
+      pKint.relicWear[0].reasons.some(
+        (r) => r.label.includes('Or souple') && r.delta === -8
+      )
+    ).toBe(true);
+
+    // 5. Sceau du Pentacle (+2 Pentacle bonus) & 6. Sceau du Martyre (+2 direct damage & +15 Essence on Rupture)
+    const martyrFiole = createRelicInstance(
+      getRelicTemplateById('fiole-stygienne')!,
+      'm-fio'
+    );
+    martyrFiole.integrity = 40;
+    let dMartyr = createDuelState(
+      1,
+      { 'm-fio': martyrFiole },
+      ['m-fio'],
+      10,
+      10,
+      { sealId: 'sceau-martyr' }
+    );
+    dMartyr = {
+      ...dMartyr,
+      slots: dMartyr.slots.map((s) => ({ ...s, enemyRelic: null })),
+      interiorPoints: dMartyr.interiorPoints.map((p) =>
+        p.id < 3 ? { ...p, gauge: 3, owner: 'player' } : p
+      ),
+    };
+    dMartyr = deployRelic(dMartyr, 'm-fio', 0);
+    dMartyr = scarifyRelic(dMartyr, 0); // Ultime -> Rupture!
+    const pMartyr = simulateTurn(dMartyr);
+    expect(pMartyr.bonusDamageToEnemy).toBe(2);
+    expect(pMartyr.bonusLoot.essence).toBe(15);
+
+    const dPent = { ...dMartyr, activeSealId: 'sceau-pentacle' as const };
+    const pPent = simulateTurn(dPent);
+    expect(pPent.playerPentacleResonance).toBe(true);
+    expect(pPent.playerPentacleBonusDamage).toBe(2);
+
+    // 7. Achievement unlocking grants linked Seals & allows equipping them
+    let campaign = makeBaseCampaign(); // makeBaseCampaign starts with 2 fragments -> premiere-rupture!
+    campaign.collection[campaign.squadIds[0]].integrity = 45;
+    campaign = gildRelic(campaign, campaign.squadIds[0]); // unlocks premier-eveil & maitre-kintsugi!
+    campaign = syncAchievementsAndSeals(campaign);
+    expect(campaign.unlockedAchievements).toContain('premier-eveil');
+    expect(campaign.unlockedAchievements).toContain('premiere-rupture');
+    expect(campaign.unlockedAchievements).toContain('maitre-kintsugi');
+    expect(campaign.unlockedSeals).toContain('sceau-braise');
+    expect(campaign.unlockedSeals).toContain('sceau-martyr');
+    expect(campaign.unlockedSeals).toContain('sceau-kintsugi');
+
+    campaign = setSelectedSeal(campaign, 'sceau-kintsugi');
+    expect(campaign.selectedSealId).toBe('sceau-kintsugi');
+  });
+
+  it('executes the entire 18-step scripted tutorial from Turn 1 duel through Extraction, Workshop Kintsugi/Reconstruction/Sleeve, and Binder completion', () => {
+    let campaign = createTutorialCampaign();
+    expect(campaign.tutorialActive).toBe(true);
+    expect(campaign.tutorialCompleted).toBe(false);
+
+    // Step 1: Intro modal blocks off-script actions until dismissed
+    const sIntro = getTutorialStep(campaign, { screen: 'duel' })!;
+    expect(sIntro.id).toBe('t1-intro');
+    expect(sIntro.stepNumber).toBe(1);
+    expect(
+      isTutorialActionAllowed(sIntro, { kind: 'duel-command', command: 'resolve' })
+    ).toBe(false);
+    expect(isTutorialActionAllowed(sIntro, { kind: 'intro-dismiss' })).toBe(true);
+
+    campaign = acknowledgeTutorialIntro(campaign);
+
+    // Turn 1 — Step 2: Select Brasier -> Deploy on E1 (0)
+    const sSelBra = getTutorialStep(campaign, { screen: 'duel' })!;
+    expect(sSelBra.id).toBe('t1-select-brasier');
+    expect(
+      isTutorialActionAllowed(sSelBra, {
+        kind: 'grimoire-select',
+        relicId: TUTORIAL_RELIC_FIOLE,
+      })
+    ).toBe(false);
+
+    const sDepE1 = getTutorialStep(campaign, {
+      screen: 'duel',
+      selectedGrimoireRelicId: TUTORIAL_RELIC_BRASIER,
+    })!;
+    expect(sDepE1.id).toBe('t1-deploy-e1');
+    expect(
+      isTutorialActionAllowed(sDepE1, { kind: 'vertex-select', vertexId: 3 })
+    ).toBe(false);
+    expect(
+      isTutorialActionAllowed(sDepE1, { kind: 'vertex-select', vertexId: 0 })
+    ).toBe(true);
+
+    let duel = deployRelic(
+      campaign.activeExpedition!.activeDuel!,
+      TUTORIAL_RELIC_BRASIER,
+      0
+    );
+    campaign = updateActiveDuel(campaign, duel);
+
+    // Turn 1 — Step 3: Select Fiole -> Deploy on E2 (1)
+    const sSelFio = getTutorialStep(campaign, { screen: 'duel' })!;
+    expect(sSelFio.id).toBe('t1-select-fiole');
+    const sDepE2 = getTutorialStep(campaign, {
+      screen: 'duel',
+      selectedGrimoireRelicId: TUTORIAL_RELIC_FIOLE,
+    })!;
+    expect(sDepE2.id).toBe('t1-deploy-e2');
+    duel = deployRelic(duel, TUTORIAL_RELIC_FIOLE, 1);
+    campaign = updateActiveDuel(campaign, duel);
+
+    // Turn 1 — Step 4: Resolve Turn 1 (blocks undo/move, allows resolve)
+    const sResT1 = getTutorialStep(campaign, { screen: 'duel' })!;
+    expect(sResT1.id).toBe('t1-resolve');
+    expect(
+      isTutorialActionAllowed(sResT1, { kind: 'duel-command', command: 'undo' })
+    ).toBe(false);
+    expect(
+      isTutorialActionAllowed(sResT1, { kind: 'duel-command', command: 'resolve' })
+    ).toBe(true);
+
+    const p1 = simulateTurn(duel);
+    expect(p1.damageToEnemy).toBe(2);
+    expect(p1.damageToPlayer).toBe(0);
+    duel = resolveTurn(duel);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.turn).toBe(2);
+    expect(duel.enemyCohesion).toBe(8);
+
+    // Turn 2 — Step 5: Select E2 -> Scarify Fiole Stygienne to 50
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t2-select-e2');
+    const sScarFio = getTutorialStep(campaign, {
+      screen: 'duel',
+      selectedDeployedVertex: 1,
+    })!;
+    expect(sScarFio.id).toBe('t2-scarify-e2');
+    duel = scarifyRelic(duel, 1);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.relics[TUTORIAL_RELIC_FIOLE].integrity).toBe(50);
+
+    // Turn 2 — Step 6: Select Basalte -> Deploy on E3 (2)
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t2-select-basalte');
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'duel',
+        selectedGrimoireRelicId: TUTORIAL_RELIC_BASALTE,
+      })!.id
+    ).toBe('t2-deploy-e3');
+    duel = deployRelic(duel, TUTORIAL_RELIC_BASALTE, 2);
+    campaign = updateActiveDuel(campaign, duel);
+
+    // Turn 2 — Step 7: Resolve Turn 2 (Pentacle active: 3 territories +2 = 5 dmg)
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t2-resolve');
+    const p2 = simulateTurn(duel);
+    expect(p2.playerPentacleResonance).toBe(true);
+    expect(p2.damageToEnemy).toBe(5);
+    expect(p2.damageToPlayer).toBe(1);
+    duel = resolveTurn(duel);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.turn).toBe(3);
+    expect(duel.enemyCohesion).toBe(3);
+    expect(duel.relics[TUTORIAL_RELIC_FIOLE].integrity).toBeGreaterThan(0);
+    expect(duel.relics[TUTORIAL_RELIC_FIOLE].integrity).toBeLessThanOrEqual(50);
+
+    // Turn 3 — Step 8 & 9: Awaken Brasier on E1, then Ultime Canalisation
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t3-select-e1');
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'duel',
+        selectedDeployedVertex: 0,
+      })!.id
+    ).toBe('t3-scarify-awaken');
+    duel = scarifyRelic(duel, 0);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.relics[TUTORIAL_RELIC_BRASIER].integrity).toBe(50);
+
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t3-reselect-e1');
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'duel',
+        selectedDeployedVertex: 0,
+      })!.id
+    ).toBe('t3-scarify-ultime');
+    duel = scarifyRelic(duel, 0);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.slots[0].playerRelic?.ultimateChanneling).toBe(true);
+
+    // Turn 3 — Step 10: Resolve final blow!
+    expect(getTutorialStep(campaign, { screen: 'duel' })!.id).toBe('t3-resolve-win');
+    const p3 = simulateTurn(duel);
+    expect(p3.willWin).toBe(true);
+    duel = resolveTurn(duel);
+    campaign = updateActiveDuel(campaign, duel);
+    expect(duel.status).toBe('victory');
+    expect(campaign.activeExpedition!.phase).toBe('extraction');
+    expect(campaign.activeExpedition!.expeditionRelics[TUTORIAL_RELIC_BRASIER].broken).toBe(true);
+    expect(campaign.activeExpedition!.unsecuredLoot.fragments).toBeGreaterThanOrEqual(1);
+
+    // Step 11: Pick 1-of-3 relic draft
+    expect(getTutorialStep(campaign, { screen: 'extraction' })!.id).toBe('ext-draft');
+    const draftPick = campaign.activeExpedition!.pendingRelicDraft![0];
+    campaign = chooseRelicDraft(campaign, draftPick);
+
+    // Step 12: Resolve Sanctuary (L'Autel du Soufre)
+    expect(getTutorialStep(campaign, { screen: 'extraction' })!.id).toBe('ext-sanctuary');
+    campaign = applyInterCircleChoice(campaign, 'soufre-awaken');
+
+    // Step 13: Extract (descend blocked, extract allowed)
+    const sExt = getTutorialStep(campaign, { screen: 'extraction' })!;
+    expect(sExt.id).toBe('ext-extract');
+    expect(
+      isTutorialActionAllowed(sExt, {
+        kind: 'extraction-command',
+        command: 'descend',
+      })
+    ).toBe(false);
+    expect(
+      isTutorialActionAllowed(sExt, {
+        kind: 'extraction-command',
+        command: 'extract',
+      })
+    ).toBe(true);
+    campaign = extractToWorkshop(campaign);
+    expect(campaign.activeExpedition).toBeNull();
+
+    // Step 14: Workshop — Select & Gild Fiole Stygienne (Kintsugi)
+    expect(getTutorialStep(campaign, { screen: 'workshop' })!.id).toBe('ws-select-fiole');
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'workshop',
+        workshopSelectedRelicId: TUTORIAL_RELIC_FIOLE,
+      })!.id
+    ).toBe('ws-gild-fiole');
+    campaign = gildRelic(campaign, TUTORIAL_RELIC_FIOLE);
+    expect(campaign.collection[TUTORIAL_RELIC_FIOLE].gilded).toBe(true);
+    expect(campaign.collection[TUTORIAL_RELIC_FIOLE].integrity).toBe(85);
+
+    // Step 15: Workshop — Select & Reconstruct Brasier Scellé
+    expect(getTutorialStep(campaign, { screen: 'workshop' })!.id).toBe('ws-select-brasier');
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'workshop',
+        workshopSelectedRelicId: TUTORIAL_RELIC_BRASIER,
+      })!.id
+    ).toBe('ws-reconstruct-brasier');
+    campaign = reconstructRelic(campaign, TUTORIAL_RELIC_BRASIER);
+    expect(campaign.collection[TUTORIAL_RELIC_BRASIER].broken).toBe(false);
+    expect(campaign.collection[TUTORIAL_RELIC_BRASIER].integrity).toBe(90);
+
+    // Step 16: Workshop — Sleeve Brasier Scellé
+    expect(
+      getTutorialStep(campaign, {
+        screen: 'workshop',
+        workshopSelectedRelicId: TUTORIAL_RELIC_BRASIER,
+      })!.id
+    ).toBe('ws-sleeve-brasier');
+    campaign = sleeveRelic(campaign, TUTORIAL_RELIC_BRASIER);
+    expect(campaign.collection[TUTORIAL_RELIC_BRASIER].sleeved).toBe(true);
+    expect(campaign.collection[TUTORIAL_RELIC_BRASIER].sleeveShield).toBe(15);
+
+    // Step 17: Open Binder
+    expect(getTutorialStep(campaign, { screen: 'workshop' })!.id).toBe('ws-open-binder');
+
+    // Step 18: Restore 6/6 squad in Binder -> Graduation modal -> Complete
+    expect(getTutorialStep(campaign, { screen: 'binder' })!.id).toBe('binder-add-relic');
+    campaign = toggleSquadMember(campaign, TUTORIAL_RELIC_BRASIER);
+    expect(campaign.squadIds.length).toBe(6);
+    expect(getTutorialStep(campaign, { screen: 'binder' })!.id).toBe('binder-finish');
+
+    campaign = completeTutorial(campaign);
+    expect(campaign.tutorialActive).toBe(false);
+    expect(campaign.tutorialCompleted).toBe(true);
+    expect(getTutorialStep(campaign, { screen: 'binder' })).toBeNull();
+
+    // Migration: veteran vs fresh save detection for tutorialCompleted
+    const freshLegacy = makeBaseCampaign();
+    const migratedFresh = migrateCampaignState(freshLegacy);
+    expect(migratedFresh.tutorialCompleted).toBe(false);
+
+    const vetLegacy = makeBaseCampaign();
+    vetLegacy.expeditionsCompleted = 1;
+    const migratedVet = migrateCampaignState(vetLegacy);
+    expect(migratedVet.tutorialCompleted).toBe(true);
   });
 });

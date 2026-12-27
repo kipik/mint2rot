@@ -1,7 +1,9 @@
 import {
   applyDeterministicEnemyTurnSetup,
+  createBaseTransgression,
   getDemonByCircle,
 } from './demons';
+import { clampPactLevel, scaleDemonCohesionForPact } from './pacts';
 import { cloneRelic } from './relics';
 import { simulateTurn } from './simulation';
 import {
@@ -11,12 +13,59 @@ import {
 } from './topology';
 import {
   isAwakenedIntegrity,
+  type DemonId,
+  type DemonologistSealId,
+  type DuelActionSnapshot,
   type DuelState,
   type GrimoireEntry,
   type RelicInstance,
+  type WheelSlot,
 } from './types';
 
 export const DUEL_MAX_PA = 3;
+
+export interface CreateDuelOptions {
+  demonId?: DemonId;
+  pactLevel?: number;
+  sealId?: DemonologistSealId | null;
+}
+
+function cloneSlots(slots: WheelSlot[]): WheelSlot[] {
+  return slots.map((s) => ({
+    ...s,
+    playerRelic: s.playerRelic ? { ...s.playerRelic } : null,
+    enemyRelic: s.enemyRelic
+      ? {
+          ...s.enemyRelic,
+          ability: s.enemyRelic.ability ? { ...s.enemyRelic.ability } : undefined,
+        }
+      : null,
+  }));
+}
+
+function cloneRelicRecord(
+  relics: Record<string, RelicInstance>
+): Record<string, RelicInstance> {
+  const next: Record<string, RelicInstance> = {};
+  for (const [id, r] of Object.entries(relics)) {
+    next[id] = cloneRelic(r);
+  }
+  return next;
+}
+
+function captureActionSnapshot(
+  duel: DuelState,
+  label: string
+): DuelActionSnapshot {
+  return {
+    label,
+    pa: duel.pa,
+    relics: cloneRelicRecord(duel.relics),
+    grimoire: duel.grimoire.map((g) => ({ ...g })),
+    slots: cloneSlots(duel.slots),
+    freeScarifyUsed: Boolean(duel.freeScarifyUsed),
+  };
+}
 
 export function isRelicDeployed(duel: DuelState, relicId: string): boolean {
   return duel.slots.some((s) => s.playerRelic?.relicId === relicId);
@@ -34,10 +83,53 @@ export function isRelicReadyInGrimoire(
   return entry.cooldownTurns === 0 && duel.turn >= entry.cycleReadyTurn;
 }
 
+export function isNextScarifyFree(duel: DuelState): boolean {
+  return duel.activeSealId === 'sceau-braise' && !duel.freeScarifyUsed;
+}
+
+export function canUndoDuelAction(duel: DuelState): boolean {
+  return duel.status === 'ongoing' && (duel.undoStack?.length ?? 0) > 0;
+}
+
+/**
+ * Undoes the most recent PA action taken during the current turn (before resolveTurn).
+ */
+export function undoDuelAction(duel: DuelState): DuelState {
+  if (!canUndoDuelAction(duel)) return duel;
+  const stack = duel.undoStack ?? [];
+  const snapshot = stack[stack.length - 1];
+  return {
+    ...duel,
+    pa: snapshot.pa,
+    relics: cloneRelicRecord(snapshot.relics),
+    grimoire: snapshot.grimoire.map((g) => ({ ...g })),
+    slots: cloneSlots(snapshot.slots),
+    freeScarifyUsed: snapshot.freeScarifyUsed,
+    undoStack: stack.slice(0, -1),
+  };
+}
+
+/**
+ * Resets all player actions taken during the current turn back to the start of the turn.
+ */
+export function resetDuelTurn(duel: DuelState): DuelState {
+  if (!canUndoDuelAction(duel)) return duel;
+  const first = duel.undoStack[0];
+  return {
+    ...duel,
+    pa: first.pa,
+    relics: cloneRelicRecord(first.relics),
+    grimoire: first.grimoire.map((g) => ({ ...g })),
+    slots: cloneSlots(first.slots),
+    freeScarifyUsed: first.freeScarifyUsed,
+    undoStack: [],
+  };
+}
+
 /**
  * Initializes a duel for a given Hell Circle using the expedition's squad relics.
  * Hybrid deterministic Grimoire cycle:
- * - First 4 non-broken relics are ready immediately on Turn 1.
+ * - First 4 non-broken relics are ready immediately on Turn 1 (or ALL with Sceau de l'Archiviste).
  * - Remaining relics unlock deterministically on Turn 2.
  */
 export function createDuelState(
@@ -45,19 +137,36 @@ export function createDuelState(
   squadRelics: Record<string, RelicInstance>,
   squadIds: string[],
   playerCohesion: number,
-  playerMaxCohesion: number
+  playerMaxCohesion: number,
+  options?: CreateDuelOptions
 ): DuelState {
-  const demon = getDemonByCircle(circle);
+  const pactLevel = clampPactLevel(options?.pactLevel ?? 0);
+  const activeSealId = options?.sealId ?? null;
+  const demon = getDemonByCircle(circle, options?.demonId);
+  const scaledEnemyMax = scaleDemonCohesionForPact(demon.maxCohesion, pactLevel);
   const relics: Record<string, RelicInstance> = {};
   const grimoire: GrimoireEntry[] = [];
+
+  const allReadyTurn1 = activeSealId === 'sceau-archiviste';
+  const grantOrfevreShield = activeSealId === 'sceau-orfevre';
 
   let readyCounter = 0;
   for (const id of squadIds) {
     const src = squadRelics[id];
     if (!src) continue;
-    relics[id] = cloneRelic(src);
-    const cycleReadyTurn = src.broken ? 999 : readyCounter < 4 ? 1 : 2;
-    if (!src.broken) {
+    const copy = cloneRelic(src);
+    if (grantOrfevreShield && !copy.broken) {
+      copy.sleeved = true;
+      copy.sleeveShield = Math.min(20, copy.sleeveShield + 5);
+    }
+    relics[id] = copy;
+
+    const cycleReadyTurn = copy.broken
+      ? 999
+      : allReadyTurn1 || readyCounter < 4
+        ? 1
+        : 2;
+    if (!copy.broken) {
       readyCounter += 1;
     }
     grimoire.push({
@@ -67,37 +176,37 @@ export function createDuelState(
     });
   }
 
+  const startingPa =
+    activeSealId === 'sceau-archiviste' ? DUEL_MAX_PA + 1 : DUEL_MAX_PA;
+
   const baseState: DuelState = {
     circle,
+    pactLevel,
+    activeSealId,
+    freeScarifyUsed: false,
     demon,
     turn: 1,
-    pa: DUEL_MAX_PA,
+    pa: startingPa,
     maxPa: DUEL_MAX_PA,
     playerCohesion,
     playerMaxCohesion,
-    enemyCohesion: demon.maxCohesion,
-    enemyMaxCohesion: demon.maxCohesion,
+    enemyCohesion: scaledEnemyMax,
+    enemyMaxCohesion: scaledEnemyMax,
     relics,
     grimoire,
     slots: createInitialWheelSlots(),
     interiorPoints: createInitialInteriorPoints(),
-    transgression: {
-      demonId: demon.id,
-      name: demon.transgressionName,
-      description: demon.transgressionSummary,
-      invertedInteriorId: null,
-      falsifiedLink: null,
-      oblivionVertex: null,
-    },
+    transgression: createBaseTransgression(demon),
     enemyIntents: [],
     enemyReserveIndex: 0,
     abilityUses: {},
     pendingLoot: { essence: 0, goldPowder: 0, fragments: 0 },
+    undoStack: [],
     status: 'ongoing',
     log: [
       {
         turn: 1,
-        summary: `Le duel s’ouvre face à ${demon.name} (${demon.transgressionName}).`,
+        summary: `Le duel s’ouvre face à ${demon.name} (${demon.transgressionName})${pactLevel > 0 ? ` · Pacte ${pactLevel}` : ''}.`,
       },
     ],
   };
@@ -118,6 +227,11 @@ export function deployRelic(
   const slot = duel.slots[vertexId];
   if (!slot || slot.playerRelic !== null) return duel;
 
+  const snap = captureActionSnapshot(
+    duel,
+    `Pose ${duel.relics[relicId]?.name ?? relicId}`
+  );
+
   const slots = duel.slots.map((s) =>
     s.vertexId === vertexId
       ? {
@@ -136,6 +250,7 @@ export function deployRelic(
     ...duel,
     pa: duel.pa - 1,
     slots,
+    undoStack: [...(duel.undoStack ?? []), snap],
   };
 }
 
@@ -153,6 +268,11 @@ export function moveRelic(
   const toSlot = duel.slots[toVertexId];
   if (!fromSlot?.playerRelic || toSlot?.playerRelic !== null) return duel;
 
+  const snap = captureActionSnapshot(
+    duel,
+    `Déplacement ${EXTERIOR_LABELS[fromVertexId]}→${EXTERIOR_LABELS[toVertexId]}`
+  );
+
   const moving = fromSlot.playerRelic;
   const slots = duel.slots.map((s) => {
     if (s.vertexId === fromVertexId) return { ...s, playerRelic: null };
@@ -164,11 +284,12 @@ export function moveRelic(
     ...duel,
     pa: duel.pa - 1,
     slots,
+    undoStack: [...(duel.undoStack ?? []), snap],
   };
 }
 
 /**
- * Put a deployed relic into standby (Veille) or wake it up (cost: 1 PA to enter veille, 0 PA to wake if deployed? Let's make toggling cost 1 PA consistently, or 1 PA to toggle).
+ * Put a deployed relic into standby (Veille) or wake it up (cost: 1 PA).
  */
 export function toggleSleepRelic(
   duel: DuelState,
@@ -178,6 +299,11 @@ export function toggleSleepRelic(
   const slot = duel.slots[vertexId];
   if (!slot?.playerRelic) return duel;
   if (slot.playerRelic.ultimateChanneling) return duel;
+
+  const snap = captureActionSnapshot(
+    duel,
+    `Veille ${EXTERIOR_LABELS[vertexId]}`
+  );
 
   const slots = duel.slots.map((s) =>
     s.vertexId === vertexId && s.playerRelic
@@ -195,6 +321,7 @@ export function toggleSleepRelic(
     ...duel,
     pa: duel.pa - 1,
     slots,
+    undoStack: [...(duel.undoStack ?? []), snap],
   };
 }
 
@@ -208,6 +335,11 @@ export function recallRelic(duel: DuelState, vertexId: number): DuelState {
   if (!slot?.playerRelic) return duel;
   const relicId = slot.playerRelic.relicId;
 
+  const snap = captureActionSnapshot(
+    duel,
+    `Repli ${EXTERIOR_LABELS[vertexId]}`
+  );
+
   const slots = duel.slots.map((s) =>
     s.vertexId === vertexId ? { ...s, playerRelic: null } : s
   );
@@ -220,17 +352,20 @@ export function recallRelic(duel: DuelState, vertexId: number): DuelState {
     pa: duel.pa - 1,
     slots,
     grimoire,
+    undoStack: [...(duel.undoStack ?? []), snap],
   };
 }
 
 /**
- * Scarify a deployed relic (cost: 1 PA):
+ * Scarify a deployed relic (cost: 1 PA, or 0 PA on the 1st Scarification with Sceau de Cendre Ardente):
  * - If Integrity > 50: forces immediate Awakening by dropping Integrity to 50.
- * - If Integrity 26..50 (Fissuré): cuts -25 Integrity (into Critique) & enables Ultime Canalisation (+3 Flux this turn, guaranteed break).
- * - If Integrity 1..25 (Critique): enables Ultime Canalisation (+3 Flux this turn, guaranteed break after resolving).
+ * - If Integrity <= 50: enables Ultime Canalisation (+3 Flux this turn, guaranteed break after resolving).
  */
 export function scarifyRelic(duel: DuelState, vertexId: number): DuelState {
-  if (duel.status !== 'ongoing' || duel.pa < 1) return duel;
+  if (duel.status !== 'ongoing') return duel;
+  const cost = isNextScarifyFree(duel) ? 0 : 1;
+  if (duel.pa < cost) return duel;
+
   const slot = duel.slots[vertexId];
   if (!slot?.playerRelic) return duel;
   const deployed = slot.playerRelic;
@@ -238,6 +373,11 @@ export function scarifyRelic(duel: DuelState, vertexId: number): DuelState {
 
   const relic = duel.relics[deployed.relicId];
   if (!relic || relic.broken) return duel;
+
+  const snap = captureActionSnapshot(
+    duel,
+    `Scarification ${EXTERIOR_LABELS[vertexId]}`
+  );
 
   const updatedRelic = cloneRelic(relic);
   let nextUltimate = false;
@@ -277,12 +417,14 @@ export function scarifyRelic(duel: DuelState, vertexId: number): DuelState {
 
   return {
     ...duel,
-    pa: duel.pa - 1,
+    pa: duel.pa - cost,
+    freeScarifyUsed: cost === 0 ? true : duel.freeScarifyUsed,
     relics: {
       ...duel.relics,
       [updatedRelic.instanceId]: updatedRelic,
     },
     slots,
+    undoStack: [...(duel.undoStack ?? []), snap],
   };
 }
 
@@ -355,7 +497,6 @@ export function resolveTurn(duel: DuelState): DuelState {
     fragments: duel.pendingLoot.fragments + preview.bonusLoot.fragments,
   };
 
-  // Remove broken relics from wheel slots
   const nextSlots = duel.slots.map((slot) => {
     if (slot.playerRelic && brokenIds.has(slot.playerRelic.relicId)) {
       return { ...slot, playerRelic: null };
@@ -379,7 +520,6 @@ export function resolveTurn(duel: DuelState): DuelState {
       ? 'defeat'
       : 'ongoing';
 
-  // If player won, mark surviving relics as having survived a duel
   if (status === 'victory') {
     for (const r of Object.values(nextRelics)) {
       if (!r.broken) {
@@ -389,7 +529,13 @@ export function resolveTurn(duel: DuelState): DuelState {
   }
 
   const abilityNotes = preview.triggeredAbilities
-    .filter((t) => t.phase === 'rupture' || t.keyword === 'siphon' || t.keyword === 'alchimie' || t.keyword === 'baume')
+    .filter(
+      (t) =>
+        t.phase === 'rupture' ||
+        t.keyword === 'siphon' ||
+        t.keyword === 'alchimie' ||
+        t.keyword === 'baume'
+    )
     .slice(0, 3)
     .map((t) => `${t.sourceName} (${t.label})`);
   turnSummaryParts.push(...abilityNotes);
@@ -413,12 +559,12 @@ export function resolveTurn(duel: DuelState): DuelState {
       playerCohesion: nextPlayerCohesion,
       abilityUses: nextAbilityUses,
       pendingLoot: nextPendingLoot,
+      undoStack: [],
       status,
       log: [logEntry, ...duel.log],
     };
   }
 
-  // Advance cooldowns & start next turn
   const nextTurn = duel.turn + 1;
   const nextGrimoire = duel.grimoire.map((g) => ({
     ...g,
@@ -439,6 +585,7 @@ export function resolveTurn(duel: DuelState): DuelState {
     playerCohesion: nextPlayerCohesion,
     abilityUses: nextAbilityUses,
     pendingLoot: nextPendingLoot,
+    undoStack: [],
     status: 'ongoing',
     log: [logEntry, ...duel.log],
   };

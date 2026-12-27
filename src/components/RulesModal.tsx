@@ -1,18 +1,25 @@
 import React, { useState } from 'react';
-import { X, BookOpen } from 'lucide-react';
+import { X, BookOpen, GraduationCap } from 'lucide-react';
 import { ELEMENTS } from '../engine/elements';
 import { getOrderedKeywords } from '../engine/keywords';
+import { ALL_PACT_PROFILES } from '../engine/pacts';
+import { ALL_SEALS_ORDERED } from '../engine/seals';
 import { ElementIcon } from './RelicCard';
 import { ResourceIcon } from './ResourceIcon';
 
 interface RulesModalProps {
   open: boolean;
   onClose: () => void;
+  onStartTutorial?: () => void;
 }
 
-type TabId = 'wheel' | 'wear' | 'keywords' | 'elements' | 'workshop';
+type TabId = 'wheel' | 'wear' | 'keywords' | 'elements' | 'workshop' | 'pacts';
 
-export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
+export const RulesModal: React.FC<RulesModalProps> = ({
+  open,
+  onClose,
+  onStartTutorial,
+}) => {
   const [tab, setTab] = useState<TabId>('wheel');
   if (!open) return null;
 
@@ -26,13 +33,28 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
               Codex du Démonologiste
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-parchment-300 hover:bg-obsidian-800 hover:text-parchment-50 cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {onStartTutorial && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onStartTutorial();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/45 bg-gold-500/15 px-3 py-1.5 font-display text-xs font-bold text-gold-200 transition hover:bg-gold-500/25 cursor-pointer"
+              >
+                <GraduationCap className="h-3.5 w-3.5" />
+                Lancer le Tutoriel Guidé
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-parchment-300 hover:bg-obsidian-800 hover:text-parchment-50 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1 border-b border-obsidian-700 bg-obsidian-950/60 px-5 pt-2.5">
@@ -42,14 +64,15 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
               ['wear', 'Usure & Éveil'],
               ['keywords', 'Mots-Clés'],
               ['elements', 'Résonances'],
-              ['workshop', 'Atelier & Extraction'],
+              ['workshop', 'Atelier & Draft'],
+              ['pacts', 'Sceaux & Pactes'],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-t-lg px-3.5 py-2 font-display text-xs font-semibold tracking-wide transition cursor-pointer ${
+              className={`rounded-t-lg px-3 py-2 font-display text-xs font-semibold tracking-wide transition cursor-pointer ${
                 tab === id
                   ? 'border-b-2 border-gold-400 bg-obsidian-850 text-gold-200'
                   : 'text-parchment-400 hover:text-parchment-200'
@@ -79,11 +102,12 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
                 </li>
                 <li>
                   En fin de tour, chaque point dominé inflige <strong>1 dégât de Cohésion astrale</strong> à l’adversaire.
-                  Dominer <strong>3 points ou plus</strong> déclenche la <strong>Résonance du Pentacle (+1 dégât)</strong>.
+                  Dominer <strong>3 points ou plus</strong> déclenche la <strong>Résonance du Pentacle (+1 ou +2 dégâts)</strong>.
                 </li>
                 <li>
-                  <strong>Zéro hasard caché :</strong> les actions du démon et sa Transgression sont annoncées au début du tour.
-                  Chaque survol affiche exactement le résultat final avant validation.
+                  <strong>Zéro hasard caché &amp; Annulation libre :</strong> tant que le tour n’est pas résolu, vous pouvez{' '}
+                  <strong>Annuler</strong> vos actions (`Z` / `Ctrl+Z`) ou réinitialiser le tour pour expérimenter vos placements.
+                  Touches `1–6` pour sélectionner vos cartes du Grimoire, `Échap` pour désélectionner.
                 </li>
               </ul>
             </>
@@ -199,9 +223,12 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
           {tab === 'workshop' && (
             <>
               <p>
-                Après chaque victoire dans un Cercle des Enfers, vous devez choisir entre{' '}
-                <strong className="text-gold-200">S’extraire</strong> pour sécuriser votre butin ou{' '}
-                <strong className="text-blood-400">Descendre</strong> avec vos cartes déjà éveillées mais fragiles.
+                Après chaque victoire dans un Cercle des Enfers, vous choisissez{' '}
+                <strong className="text-emerald-300">1 Relique parmi 3</strong> (ou un{' '}
+                <strong className="text-gold-200">Tribut d’Orfèvre</strong> en ressources), traversez un{' '}
+                <strong className="text-gold-300">Sanctuaire de Passage</strong>, puis décidez entre{' '}
+                <strong className="text-gold-200">S’extraire</strong> ou{' '}
+                <strong className="text-blood-400">Descendre</strong>.
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
@@ -220,8 +247,9 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
                   <strong className="inline-flex items-center gap-1">
                     Sublimation Kintsugi (<ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" /> Poudre d’Or) :
                   </strong>{' '}
-                  sur une relique fissurée (≤ 50), coule de l’or dans
-                  ses failles pour figer un <strong>+1 Flux permanent</strong> et activer le <strong>Double État (Mint + Éveil)</strong>, au prix d’une structure plus rigide (+3 usure).
+                  sur une relique fissurée (≤ 50), coule de l’or dans ses failles pour figer un{' '}
+                  <strong>+1 Flux permanent</strong> et activer le{' '}
+                  <strong>Double État (Mint + Éveil)</strong>, au prix d’une structure plus rigide (+3 usure).
                 </li>
                 <li>
                   <strong className="inline-flex items-center gap-1">
@@ -231,11 +259,68 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
                 </li>
                 <li>
                   <strong className="inline-flex items-center gap-1">
-                    Forger (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" />) :
+                    Plans de Forge (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" />) :
                   </strong>{' '}
-                  façonne directement à l’Atelier la prochaine relique non encore découverte.
+                  choisissez et façonnez à l’Atelier <strong>1 relique parmi 3 plans</strong>.
                 </li>
               </ul>
+            </>
+          )}
+
+          {tab === 'pacts' && (
+            <>
+              <div>
+                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-gold-300">
+                  Les 6 Sceaux Majeurs du Démonologiste
+                </h3>
+                <p className="mt-1 text-xs text-parchment-300">
+                  Débloqués via les <strong>Hauts Faits Occultes</strong>, vous en équipez un par expédition :
+                </p>
+                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-xs">
+                  {ALL_SEALS_ORDERED.map((s) => (
+                    <div
+                      key={s.id}
+                      className="rounded-lg border border-obsidian-700 bg-obsidian-950/65 p-2"
+                    >
+                      <div className="font-display font-bold text-gold-200">
+                        {s.name}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-parchment-300 leading-snug">
+                        {s.summary}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-rose-300">
+                  Serments d’Abîme (Pactes I à V) &amp; Présage Astral
+                </h3>
+                <p className="mt-1 text-xs text-parchment-300">
+                  Chaque Cercle possède 2 Démons alternatifs annoncés par le <strong>Présage de la Descente</strong>. Triompher du Cercle 4 débloque les Pactes cumulatifs :
+                </p>
+                <div className="mt-2 space-y-1.5 text-xs">
+                  {ALL_PACT_PROFILES.slice(1).map((p) => (
+                    <div
+                      key={p.level}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-obsidian-700 bg-obsidian-950/70 p-2"
+                    >
+                      <div>
+                        <div className="font-display font-bold text-rose-200">
+                          Pacte {p.roman} — {p.name}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-parchment-300">
+                          {p.ruleSummary}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded border border-gold-500/40 bg-gold-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-gold-300">
+                        +{p.lootBonusPercent}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </div>

@@ -152,6 +152,19 @@
   animation: hit-shake 0.35s ease-in-out;
 }
 
+@keyframes tutorial-beacon {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #fae6a8, 0 0 14px rgba(242, 207, 108, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #fae6a8, 0 0 26px rgba(242, 207, 108, 0.85);
+  }
+}
+
+.tutorial-highlight {
+  animation: tutorial-beacon 1.6s ease-in-out infinite;
+}
+
 /* Custom thin occult scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

@@ -148,6 +148,7 @@ interface RelicCardProps {
   ultimateChanneling?: boolean;
   wearPreview?: RelicWearPreview;
   compact?: boolean;
+  tutorialHighlight?: boolean;
   onClick?: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -164,6 +165,7 @@ export const RelicCard: React.FC<RelicCardProps> = ({
   ultimateChanneling = false,
   wearPreview,
   compact = false,
+  tutorialHighlight = false,
   onClick,
   onMouseEnter,
   onMouseLeave,
@@ -207,19 +209,27 @@ export const RelicCard: React.FC<RelicCardProps> = ({
       className={`group relative flex flex-col rounded-lg border text-left transition-all duration-150 hover:z-30 ${
         compact ? 'p-2' : 'p-3'
       } ${
-        relic.broken
-          ? 'border-zinc-800/80 bg-obsidian-950/75 opacity-55 grayscale'
-          : selected
-            ? 'border-gold-300 bg-obsidian-800 shadow-[0_0_20px_rgba(242,207,108,0.28)] -translate-y-0.5'
-            : ready
-              ? 'border-emerald-500/45 bg-obsidian-850 hover:border-emerald-400 hover:-translate-y-0.5'
-              : relic.gilded
-                ? 'border-gold-500/60 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-gold-300'
-                : awakened
-                  ? 'border-orange-500/55 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-orange-400'
-                  : 'border-white/[0.08] bg-obsidian-900/85 hover:border-parchment-400/40'
+        tutorialHighlight
+          ? 'tutorial-highlight border-gold-300 bg-obsidian-800 z-20'
+          : relic.broken
+            ? 'border-zinc-800/80 bg-obsidian-950/75 opacity-55 grayscale'
+            : selected
+              ? 'border-gold-300 bg-obsidian-800 shadow-[0_0_20px_rgba(242,207,108,0.28)] -translate-y-0.5'
+              : ready
+                ? 'border-emerald-500/45 bg-obsidian-850 hover:border-emerald-400 hover:-translate-y-0.5'
+                : relic.gilded
+                  ? 'border-gold-500/60 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-gold-300'
+                  : awakened
+                    ? 'border-orange-500/55 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-orange-400'
+                    : 'border-white/[0.08] bg-obsidian-900/85 hover:border-parchment-400/40'
       } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
     >
+      {/* Tutorial beacon tag */}
+      {tutorialHighlight && (
+        <span className="pointer-events-none absolute -top-2 right-2 z-30 rounded bg-gold-400 px-1.5 py-0.5 font-mono text-[9px] font-extrabold tracking-wider text-obsidian-950 shadow">
+          À VOUS
+        </span>
+      )}
       {/* Ready top accent stripe */}
       {ready && !selected && !relic.broken && (
         <span className="pointer-events-none absolute top-0 left-3 right-3 h-[2px] rounded-full bg-emerald-400/75" />
