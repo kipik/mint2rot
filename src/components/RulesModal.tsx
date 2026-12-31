@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -33,15 +33,68 @@ export const RulesModal: React.FC<RulesModalProps> = ({
   onStartTutorial,
 }) => {
   const [tab, setTab] = useState<TabId>('wheel');
-  if (!open) return null;
+  const [shouldRender, setShouldRender] = useState<boolean>(open);
+  const [isClosing, setIsClosing] = useState<boolean>(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setShouldRender(true);
+      setIsClosing(false);
+      return;
+    }
+    if (shouldRender) {
+      setIsClosing(true);
+      const timer = window.setTimeout(() => {
+        setShouldRender(false);
+        setIsClosing(false);
+      }, 185);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, shouldRender]);
+
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, onClose]);
+
+  if (!shouldRender) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gold-500/40 bg-obsidian-900 shadow-2xl">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm ${
+        isClosing ? 'animate-modal-backdrop-out' : 'animate-modal-backdrop'
+      }`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="codex-modal-title"
+        tabIndex={-1}
+        className={`relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gold-500/40 bg-obsidian-900 shadow-2xl outline-none ${
+          isClosing ? 'animate-modal-panel-out' : 'animate-modal-panel'
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-obsidian-700 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <BookOpen className="h-5 w-5 text-gold-300" />
-            <h2 className="font-display text-lg font-bold tracking-wide text-parchment-100">
+            <h2
+              id="codex-modal-title"
+              className="font-display text-lg font-bold tracking-wide text-parchment-100"
+            >
               Codex &amp; Guide Visuel
             </h2>
           </div>
@@ -62,6 +115,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Fermer le Codex"
               className="rounded-lg p-1.5 text-parchment-300 hover:bg-obsidian-800 hover:text-parchment-50 cursor-pointer"
             >
               <X className="h-5 w-5" />
@@ -95,7 +149,10 @@ export const RulesModal: React.FC<RulesModalProps> = ({
           ))}
         </div>
 
-        <div className="overflow-y-auto p-5 text-sm leading-relaxed text-parchment-200 space-y-4">
+        <div
+          key={tab}
+          className="overflow-y-auto p-5 text-sm leading-relaxed text-parchment-200 space-y-4 animate-tab-panel"
+        >
           {tab === 'wheel' && (
             <>
               <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/75 p-3.5 text-xs sm:text-sm text-parchment-100">

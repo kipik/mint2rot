@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -13,13 +13,24 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { WORKSHOP_BG } from './assets/artwork';
+import { DEMON_ART, WORKSHOP_BG } from './assets/artwork';
 import { soundEngine } from './audio/soundEngine';
+import { AmbientCanvas, type AmbientMood } from './components/AmbientCanvas';
 import { BinderScreen } from './components/BinderScreen';
 import { DuelScreen } from './components/DuelScreen';
 import { ExtractionScreen } from './components/ExtractionScreen';
+import {
+  PlanarTravelOverlay,
+  type PlanarTravelEvent,
+} from './components/PlanarTravelOverlay';
 import { RulesModal } from './components/RulesModal';
+import { ScreenTransition } from './components/ScreenTransition';
 import { WorkshopScreen } from './components/WorkshopScreen';
+import {
+  formatCircleName,
+  getDemonByCircle,
+  getExpeditionDemons,
+} from './engine/demons';
 import {
   deployRelic,
   moveRelic,
@@ -86,6 +97,38 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [travelEvent, setTravelEvent] = useState<PlanarTravelEvent | null>(null);
+  const travelTimerRef = useRef<number | null>(null);
+  const campaignRef = useRef<CampaignState>(campaign);
+
+  useEffect(() => {
+    campaignRef.current = campaign;
+  }, [campaign]);
+
+  useEffect(() => {
+    return () => {
+      if (travelTimerRef.current !== null) {
+        window.clearTimeout(travelTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerPlanarTravel = useCallback(
+    (payload: Omit<PlanarTravelEvent, 'key'>) => {
+      if (travelTimerRef.current !== null) {
+        window.clearTimeout(travelTimerRef.current);
+      }
+      setTravelEvent({ ...payload, key: Date.now() + Math.random() });
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      travelTimerRef.current = window.setTimeout(() => {
+        travelTimerRef.current = null;
+        setTravelEvent(null);
+      }, reduced ? 280 : 1360);
+    },
+    []
+  );
 
   const screen = deriveScreen(campaign, requestedScreen);
 
@@ -110,7 +153,27 @@ export function App() {
   }, []);
 
   const startNewExpedition = useCallback(() => {
-    soundEngine.play('resolve');
+    const cur = campaignRef.current;
+    const validSquad = cur.squadIds.filter(
+      (id) => cur.collection[id] && !cur.collection[id].broken
+    );
+    if (validSquad.length >= 4) {
+      const route = getExpeditionDemons(cur.nextExpeditionSeed ?? 0);
+      const firstDemon = getDemonByCircle(1, route[0]);
+      soundEngine.play('descent');
+      triggerPlanarTravel({
+        direction: 'descent',
+        fromLabel: 'Sanctum Hermétique',
+        toLabel: formatCircleName(1),
+        circleNumber: 1,
+        demonName: firstDemon.name,
+        demonTitle: firstDemon.title,
+        demonArt: DEMON_ART[firstDemon.id],
+        transgressionName: firstDemon.transgressionName,
+      });
+    } else {
+      soundEngine.play('resolve');
+    }
     setCampaign((prev) =>
       startExpedition({
         ...prev,
@@ -119,7 +182,7 @@ export function App() {
       })
     );
     setRequestedScreen('duel');
-  }, []);
+  }, [triggerPlanarTravel]);
 
   const startTutorialAction = useCallback(() => {
     soundEngine.play('resolve');
@@ -273,16 +336,56 @@ export function App() {
   }, []);
 
   const descendAction = useCallback(() => {
-    soundEngine.play('resolve');
+    const exp = campaignRef.current.activeExpedition;
+    if (exp && exp.phase === 'extraction') {
+      const nextCircle = exp.currentCircle + 1;
+      const route = exp.circleDemons ?? getExpeditionDemons(exp.seed ?? 0);
+      const nextDemon = getDemonByCircle(nextCircle, route[exp.currentCircle]);
+      const pact = getPactProfile(exp.pactLevel ?? 0);
+      soundEngine.play('descent');
+      triggerPlanarTravel({
+        direction: 'descent',
+        fromLabel: formatCircleName(exp.currentCircle),
+        toLabel: formatCircleName(nextCircle),
+        circleNumber: nextCircle,
+        demonName: nextDemon.name,
+        demonTitle: nextDemon.title,
+        demonArt: DEMON_ART[nextDemon.id],
+        transgressionName: nextDemon.transgressionName,
+        healAmount: pact.interCircleHeal,
+      });
+    } else {
+      soundEngine.play('resolve');
+    }
     setCampaign((prev) => descendToNextCircle(prev));
     setRequestedScreen('duel');
-  }, []);
+  }, [triggerPlanarTravel]);
 
   const extractAction = useCallback(() => {
-    soundEngine.play('purify');
+    const exp = campaignRef.current.activeExpedition;
+    if (exp) {
+      const isDefeat = exp.phase === 'defeat';
+      soundEngine.play('ascent');
+      triggerPlanarTravel({
+        direction: 'ascent',
+        fromLabel: formatCircleName(exp.currentCircle),
+        toLabel: 'Sanctum du Démonologiste',
+        lootSummary: {
+          essence: exp.unsecuredLoot.essence,
+          goldPowder: exp.unsecuredLoot.goldPowder,
+          fragments: isDefeat
+            ? Math.max(1, exp.unsecuredLoot.fragments)
+            : exp.unsecuredLoot.fragments,
+          relicsCount: exp.unsecuredLoot.newRelicIds.length,
+          isDefeat,
+        },
+      });
+    } else {
+      soundEngine.play('purify');
+    }
     setCampaign((prev) => extractToWorkshop(prev));
     setRequestedScreen('workshop');
-  }, []);
+  }, [triggerPlanarTravel]);
 
   const chooseInterCircleEventAction = useCallback((choiceId: string) => {
     soundEngine.play('awaken');
@@ -338,6 +441,25 @@ export function App() {
   const activeSeal =
     DEMONOLOGIST_SEALS[campaign.selectedSealId ?? 'sceau-pentacle'];
 
+  const ambientMood: AmbientMood = (() => {
+    if (screen === 'title') return 'title';
+    if (screen === 'workshop' || screen === 'binder') return 'sanctum';
+    if (screen === 'extraction') {
+      if (campaign.activeExpedition?.phase === 'defeat') return 'defeat';
+      if (campaign.activeExpedition?.phase === 'victory') return 'victory';
+      return 'limbo';
+    }
+    const duel = campaign.activeExpedition?.activeDuel;
+    if (duel) {
+      if (duel.playerCohesion <= 3) return 'danger';
+      const playerOwned = duel.interiorPoints.filter(
+        (p) => p.gauge >= 2
+      ).length;
+      if (playerOwned >= 3) return 'resonance';
+    }
+    return 'duel';
+  })();
+
   return (
     <GameContext.Provider
       value={{
@@ -376,17 +498,28 @@ export function App() {
         resetSaveAction,
       }}
     >
-      {screen === 'title' && (
-        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-10">
-          <div className="pointer-events-none absolute inset-0">
-            <img
-              src={WORKSHOP_BG}
-              alt=""
-              aria-hidden="true"
-              className="h-full w-full object-cover object-center opacity-45"
-            />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(10,9,11,0.45)_0%,rgba(10,9,11,0.82)_65%,rgba(10,9,11,0.96)_100%)]" />
-          </div>
+      <AmbientCanvas mood={ambientMood} />
+      <PlanarTravelOverlay event={travelEvent} />
+      <ScreenTransition screenKey={screen}>
+        {screen === 'title' && (
+          <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-10">
+            <div className="pointer-events-none absolute inset-0">
+              <img
+                src={WORKSHOP_BG}
+                alt=""
+                aria-hidden="true"
+                className="h-full w-full object-cover object-center opacity-45"
+              />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(10,9,11,0.45)_0%,rgba(10,9,11,0.82)_65%,rgba(10,9,11,0.96)_100%)]" />
+              <div
+                aria-hidden="true"
+                className="absolute top-1/2 left-1/2 h-[540px] w-[540px] rounded-full animate-title-halo"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(242,207,108,0.22) 0%, rgba(124,77,255,0.09) 45%, transparent 72%)',
+                }}
+              />
+            </div>
 
           {/* Top-right utility buttons */}
           <div className="relative z-10 mb-4 flex items-center gap-2 self-end sm:absolute sm:top-4 sm:right-4 sm:mb-0">
@@ -428,8 +561,11 @@ export function App() {
             </button>
           </div>
 
-          <div className="relative z-10 w-full max-w-2xl rounded-2xl border border-gold-500/35 bg-obsidian-900/88 p-8 text-center shadow-[0_20px_70px_rgba(0,0,0,0.85)] backdrop-blur-md">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold-500/35 bg-obsidian-950 px-4 py-1 font-mono text-[11px] uppercase tracking-widest text-gold-300">
+          <div className="relative z-10 w-full max-w-2xl rounded-2xl border border-gold-500/35 bg-obsidian-900/88 p-8 text-center shadow-[0_20px_70px_rgba(0,0,0,0.85)] backdrop-blur-md animate-modal-panel">
+            <div
+              className="mx-auto inline-flex items-center gap-2 rounded-full border border-gold-500/35 bg-obsidian-950 px-4 py-1 font-mono text-[11px] uppercase tracking-widest text-gold-300 animate-card-cascade"
+              style={{ '--stagger-idx': 0 } as React.CSSProperties}
+            >
               {!campaign.tutorialCompleted ? (
                 <>
                   <GraduationCap className="h-3.5 w-3.5 text-gold-300" /> Initiation Guidée Recommandée
@@ -521,7 +657,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={startTutorialAction}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-6 py-3.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
+                    className="btn-sheen flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-6 py-3.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
                   >
                     <GraduationCap className="h-4 w-4" />
                     Commencer l’Initiation (Niveau 1 Guidé)
@@ -550,7 +686,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={startNewExpedition}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-6 py-3.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
+                    className="btn-sheen flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-6 py-3.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer"
                   >
                     <Compass className="h-4 w-4" />
                     Lancer une Expédition
@@ -603,6 +739,7 @@ export function App() {
       {screen === 'binder' && <BinderScreen />}
       {screen === 'duel' && <DuelScreen onOpenRules={() => setRulesOpen(true)} />}
       {screen === 'extraction' && <ExtractionScreen />}
+      </ScreenTransition>
 
       <RulesModal
         open={rulesOpen}

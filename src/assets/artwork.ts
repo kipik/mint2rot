@@ -1,4 +1,5 @@
 import type { DemonId } from '../engine/types';
+import infernalLimboBg from './infernal-limbo-bg.jpg';
 import ritualArenaBg from './ritual-arena-bg.jpg';
 import workshopBg from './workshop-bg.jpg';
 
@@ -26,6 +27,7 @@ import racineArt from './relics/racine-fer.jpg';
 import sablierArt from './relics/sablier-obsidienne.jpg';
 import sceauArt from './relics/sceau-basalte.jpg';
 
+export const INFERNAL_LIMBO_BG = infernalLimboBg;
 export const RITUAL_ARENA_BG = ritualArenaBg;
 export const WORKSHOP_BG = workshopBg;
 

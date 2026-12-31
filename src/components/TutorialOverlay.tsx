@@ -28,8 +28,8 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
   if (step.highlightTarget === 'modal:intro') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-        <div className="w-full max-w-xl rounded-2xl border border-gold-400/60 bg-obsidian-900 p-6 text-parchment-100 shadow-[0_24px_80px_rgba(0,0,0,0.9)] md:p-7">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-modal-backdrop">
+        <div className="w-full max-w-xl rounded-2xl border border-gold-400/60 bg-obsidian-900 p-6 text-parchment-100 shadow-[0_24px_80px_rgba(0,0,0,0.9)] md:p-7 animate-modal-panel">
           <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/40 bg-obsidian-950 px-3 py-1 font-mono text-[10.5px] uppercase tracking-widest text-gold-300">
             <GraduationCap className="h-3.5 w-3.5" />
             Initiation Guidée · Étape {step.stepNumber}/{step.totalSteps}
@@ -98,8 +98,8 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
   if (step.highlightTarget === 'modal:complete') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-        <div className="w-full max-w-xl rounded-2xl border border-gold-400/70 bg-obsidian-900 p-6 text-center text-parchment-100 shadow-[0_24px_80px_rgba(0,0,0,0.9)] md:p-7">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-modal-backdrop">
+        <div className="w-full max-w-xl rounded-2xl border border-gold-400/70 bg-obsidian-900 p-6 text-center text-parchment-100 shadow-[0_24px_80px_rgba(0,0,0,0.9)] md:p-7 animate-modal-panel">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-500/50 bg-emerald-950/80 px-3.5 py-1 font-mono text-[10.5px] uppercase tracking-widest text-emerald-300">
             <Award className="h-3.5 w-3.5 text-gold-300" />
             {step.phaseLabel} · {step.stepNumber}/{step.totalSteps}
@@ -144,7 +144,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   }
 
   return (
-    <div className="sticky top-2 z-40 rounded-xl border border-gold-400/65 bg-obsidian-950/95 px-4 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-md">
+    <div
+      key={step.id}
+      className="sticky top-2 z-40 rounded-xl border border-gold-400/65 bg-obsidian-950/95 px-3.5 py-2 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-md animate-tutorial-step"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +184,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       </div>
 
       {/* Slim progress bar */}
-      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-obsidian-800">
+      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-obsidian-800">
         <div
           className="h-full bg-gradient-to-r from-gold-600 via-gold-400 to-emerald-400 transition-all duration-300"
           style={{ width: `${progressPct}%` }}

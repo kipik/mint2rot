@@ -41,6 +41,27 @@ import {
 } from '../engine/types';
 import { ElementIcon } from './RelicCard';
 
+export interface WheelBoardFx {
+  id: string;
+  kind:
+    | 'deploy'
+    | 'move'
+    | 'scarify'
+    | 'awaken'
+    | 'ultime'
+    | 'sleep'
+    | 'recall'
+    | 'rupture'
+    | 'bolt-enemy'
+    | 'bolt-player'
+    | 'pentacle-nova';
+  vertexId?: number;
+  toVertexId?: number;
+  interiorId?: number;
+  color?: string;
+  label?: string;
+}
+
 interface RitualWheelProps {
   duel: DuelState;
   preview: TurnPreview;
@@ -49,6 +70,7 @@ interface RitualWheelProps {
   movingFromVertex: number | null;
   hoveredVertex: number | null;
   tutorialTargetVertex?: number | null;
+  boardFx?: WheelBoardFx[];
   onSelectVertex: (vertexId: number) => void;
   onHoverVertex: (vertexId: number | null) => void;
 }
@@ -274,6 +296,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
   movingFromVertex,
   hoveredVertex,
   tutorialTargetVertex = null,
+  boardFx = [],
   onSelectVertex,
   onHoverVertex,
 }) => {
@@ -308,11 +331,11 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
   const neighborArcs = buildNeighborSynergyArcs(preview);
 
   const enemyOffsets: Array<{ x: number; y: number }> = [
-    { x: 0, y: -88 },    // E1 (top)
-    { x: 132, y: -14 },  // E2 (right)
-    { x: 128, y: 30 },   // E3 (bottom-right)
-    { x: -128, y: 30 },  // E4 (bottom-left)
-    { x: -132, y: -14 }, // E5 (left)
+    { x: 0, y: -90 },    // E1 (top)
+    { x: 146, y: -16 },  // E2 (right)
+    { x: 140, y: 32 },   // E3 (bottom-right)
+    { x: -140, y: 32 },  // E4 (bottom-left)
+    { x: -146, y: -16 }, // E5 (left)
   ];
 
   const smotheredTarget = duel.transgression.smotheredInteriorId;
@@ -421,8 +444,8 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
   return (
     <div className="relative flex w-full flex-1 flex-col items-center justify-center">
       <svg
-        viewBox="-126 -44 852 604"
-        className="h-auto max-h-[565px] w-full select-none drop-shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
+        viewBox="-144 -46 888 596"
+        className="h-auto max-h-[435px] xl:max-h-[525px] w-full select-none drop-shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
       >
         <defs>
           <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
@@ -468,6 +491,71 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
           r={285}
           fill="url(#wheelGlow)"
         />
+
+        {/* Slowly Rotating Occult Astrolabe Rings */}
+        <g
+          className="pointer-events-none animate-astrolabe-cw"
+          opacity={preview.playerPentacleResonance ? 0.58 : 0.28}
+          style={{ transition: 'opacity 360ms ease' }}
+        >
+          <circle
+            cx={WHEEL_CENTER.x}
+            cy={WHEEL_CENTER.y}
+            r={EXTERIOR_RADIUS + 26}
+            fill="none"
+            stroke={preview.playerPentacleResonance ? '#f2cf6c' : '#c59124'}
+            strokeWidth={0.9}
+            strokeDasharray="2 14"
+          />
+          {Array.from({ length: 12 }).map((_, idx) => {
+            const rad = (idx * 30 * Math.PI) / 180;
+            const r1 = EXTERIOR_RADIUS + 21;
+            const r2 = EXTERIOR_RADIUS + (idx % 3 === 0 ? 31 : 26);
+            return (
+              <line
+                key={`tick-out-${idx}`}
+                x1={WHEEL_CENTER.x + Math.cos(rad) * r1}
+                y1={WHEEL_CENTER.y + Math.sin(rad) * r1}
+                x2={WHEEL_CENTER.x + Math.cos(rad) * r2}
+                y2={WHEEL_CENTER.y + Math.sin(rad) * r2}
+                stroke={preview.playerPentacleResonance ? '#fae6a8' : '#c59124'}
+                strokeWidth={idx % 3 === 0 ? 1.4 : 0.8}
+              />
+            );
+          })}
+        </g>
+
+        <g
+          className="pointer-events-none animate-astrolabe-ccw"
+          opacity={preview.playerPentacleResonance ? 0.65 : 0.25}
+          style={{ transition: 'opacity 360ms ease' }}
+        >
+          <circle
+            cx={WHEEL_CENTER.x}
+            cy={WHEEL_CENTER.y}
+            r={INTERIOR_RADIUS - 22}
+            fill="none"
+            stroke={preview.playerPentacleResonance ? '#f2cf6c' : '#a6906a'}
+            strokeWidth={0.9}
+            strokeDasharray="5 10"
+          />
+          {Array.from({ length: 10 }).map((_, idx) => {
+            const rad = (idx * 36 * Math.PI) / 180;
+            const r1 = INTERIOR_RADIUS - 26;
+            const r2 = INTERIOR_RADIUS - 18;
+            return (
+              <line
+                key={`tick-in-${idx}`}
+                x1={WHEEL_CENTER.x + Math.cos(rad) * r1}
+                y1={WHEEL_CENTER.y + Math.sin(rad) * r1}
+                x2={WHEEL_CENTER.x + Math.cos(rad) * r2}
+                y2={WHEEL_CENTER.y + Math.sin(rad) * r2}
+                stroke={preview.playerPentacleResonance ? '#fae6a8' : '#a6906a'}
+                strokeWidth={0.9}
+              />
+            );
+          })}
+        </g>
 
         {/* Double Ritual Rings */}
         <circle
@@ -636,8 +724,8 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
           const ex = iPos.x - (dx / len) * 35;
           const ey = iPos.y - (dy / len) * 35;
 
-          const mx = (sx + ex) / 2;
-          const my = (sy + ey) / 2;
+          const mx = sx + (ex - sx) * 0.57;
+          const my = sy + (ey - sy) * 0.57;
 
           const isFocusedLink = focusVertex === link.vertexId;
           const hasActivity = link.playerFlux > 0 || link.enemyFlux > 0;
@@ -663,7 +751,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
               : '';
 
           const bothActive = link.playerFlux > 0 && link.enemyFlux > 0;
-          const badgeWidth = bothActive ? 64 : 48;
+          const badgeWidth = bothActive ? 60 : 48;
 
           return (
             <g key={`link-${link.vertexId}-${link.direction}`}>
@@ -696,17 +784,48 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                 }
               />
               {hasActivity && !link.falsified && (
-                <line
-                  x1={sx}
-                  y1={sy}
-                  x2={ex}
-                  y2={ey}
-                  stroke={strokeColor}
-                  strokeWidth={2.6}
-                  strokeDasharray="5 11"
-                  strokeLinecap="round"
-                  className="animate-flux-stream"
-                />
+                <>
+                  <line
+                    x1={sx}
+                    y1={sy}
+                    x2={ex}
+                    y2={ey}
+                    stroke={strokeColor}
+                    strokeWidth={2.6}
+                    strokeDasharray="5 11"
+                    strokeLinecap="round"
+                    className="animate-flux-stream"
+                  />
+                  {link.playerFlux > 0 && (
+                    <circle
+                      r={link.playerFlux >= 3 ? 3.5 : 2.8}
+                      fill="#fae6a8"
+                      opacity={0.9}
+                      className="pointer-events-none"
+                    >
+                      <animateMotion
+                        dur={`${Math.max(0.75, 1.55 - link.playerFlux * 0.16).toFixed(2)}s`}
+                        repeatCount="indefinite"
+                        path={`M ${sx} ${sy} L ${ex} ${ey}`}
+                      />
+                    </circle>
+                  )}
+                  {link.enemyFlux > 0 && (
+                    <circle
+                      r={link.enemyFlux >= 3 ? 3.3 : 2.6}
+                      fill="#fb7185"
+                      opacity={0.88}
+                      className="pointer-events-none"
+                    >
+                      <animateMotion
+                        dur={`${Math.max(0.8, 1.6 - link.enemyFlux * 0.15).toFixed(2)}s`}
+                        begin={bothActive ? '0.42s' : '0s'}
+                        repeatCount="indefinite"
+                        path={`M ${sx} ${sy} L ${ex} ${ey}`}
+                      />
+                    </circle>
+                  )}
+                </>
               )}
 
               {(hasActivity || link.falsified) && (
@@ -734,7 +853,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                     <text
                       textAnchor="middle"
                       dominantBaseline="central"
-                      className="font-mono text-[10px] font-bold"
+                      className="font-mono text-[9.5px] font-bold"
                     >
                       <tspan fill="#fae6a8">
                         ✦{link.playerFlux}
@@ -920,6 +1039,17 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                 </g>
               )}
 
+              {/* Conquered Territory Breathing Aura */}
+              {pt.ownerAfter !== 'neutral' && (
+                <circle
+                  r={37}
+                  fill="none"
+                  stroke={pt.ownerAfter === 'player' ? '#f2cf6c' : '#e04f5f'}
+                  strokeWidth={1.6}
+                  className="pointer-events-none animate-node-owner-pulse"
+                />
+              )}
+
               {/* Candidate Affinity Highlight Ring when hovering/placing a relic */}
               {candidateAffinity && (
                 <circle
@@ -927,6 +1057,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                   fill="none"
                   stroke={candidateAffinity.stroke}
                   strokeWidth={2.2}
+                  style={{ transition: 'stroke 200ms ease' }}
                 />
               )}
 
@@ -935,6 +1066,10 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                 fill={ownerFill}
                 stroke={ownerRingColor}
                 strokeWidth={pt.ownerAfter !== 'neutral' ? 2.8 : 1.6}
+                style={{
+                  transition:
+                    'fill 220ms ease, stroke 220ms ease, stroke-width 220ms ease',
+                }}
               />
 
               {/* Element Icon */}
@@ -1010,6 +1145,7 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                           : undefined
                       }
                       strokeWidth={0.7}
+                      style={{ transition: 'fill 220ms ease, stroke 220ms ease' }}
                     />
                   );
                 })}
@@ -1185,8 +1321,18 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
               {hasFriction && (
                 <g
                   transform={`translate(${
-                    slot.vertexId === 0 ? 0 : enemyOffsetX * 0.44
-                  }, ${slot.vertexId === 0 ? -48 : enemyOffsetY * 0.44})`}
+                    slot.vertexId === 0
+                      ? 0
+                      : slot.vertexId === 1 || slot.vertexId === 4
+                        ? enemyOffsetX * 0.47
+                        : enemyOffsetX * 0.48
+                  }, ${
+                    slot.vertexId === 0
+                      ? -49
+                      : slot.vertexId === 1 || slot.vertexId === 4
+                        ? -28
+                        : -10
+                  })`}
                 >
                   <title>
                     Friction (Choc face-à-face) : +10 Usure de combat et activation des capacités de choc (Miroir, Siphon, Fiel)
@@ -1424,6 +1570,10 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                         : 'rgba(203, 183, 144, 0.35)'
                 }
                 strokeWidth={isSelected || playerRelic ? 2.6 : 1.5}
+                style={{
+                  transition:
+                    'fill 220ms ease, stroke 220ms ease, stroke-width 220ms ease',
+                }}
               />
 
               {playerRelic ? (
@@ -1447,9 +1597,9 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                   </foreignObject>
 
                   <rect
-                    x={-55}
+                    x={-51}
                     y={-6}
-                    width={110}
+                    width={102}
                     height={16}
                     rx={5}
                     fill="#0a090b"
@@ -1696,6 +1846,10 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
                   : 'rgba(197, 145, 36, 0.4)'
             }
             strokeWidth={preview.playerPentacleResonance ? 2.2 : 1.4}
+            style={{
+              transition:
+                'fill 260ms ease, stroke 260ms ease, stroke-width 260ms ease',
+            }}
           />
           <text
             y={preview.playerPentacleResonance ? -9 : -4}
@@ -1725,6 +1879,320 @@ export const RitualWheel: React.FC<RitualWheelProps> = ({
             </text>
           )}
         </g>
+
+        {/* Spatial Combat & Ritual FX Layer */}
+        {boardFx.length > 0 && (
+          <g className="pointer-events-none">
+            {boardFx.map((fx) => {
+              if (fx.kind === 'pentacle-nova') {
+                const c = fx.color ?? '#f2cf6c';
+                return (
+                  <g
+                    key={fx.id}
+                    transform={`translate(${WHEEL_CENTER.x}, ${WHEEL_CENTER.y})`}
+                  >
+                    <circle
+                      r={92}
+                      fill="none"
+                      stroke={c}
+                      strokeWidth={4}
+                      className="animate-sigil-shockwave"
+                    />
+                    <circle
+                      r={60}
+                      fill={c}
+                      fillOpacity={0.22}
+                      className="animate-sigil-shockwave"
+                      style={{ animationDelay: '90ms' }}
+                    />
+                    {fx.label && (
+                      <text
+                        y={-18}
+                        textAnchor="middle"
+                        className="font-display text-[14px] font-extrabold animate-svg-fx-label"
+                        fill="#fae6a8"
+                        stroke="#0a090b"
+                        strokeWidth={3}
+                        paintOrder="stroke"
+                      >
+                        {fx.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              }
+
+              if (
+                (fx.kind === 'bolt-enemy' || fx.kind === 'bolt-player') &&
+                (fx.interiorId !== undefined || fx.vertexId !== undefined)
+              ) {
+                const origin =
+                  fx.interiorId !== undefined
+                    ? getInteriorCoord(fx.interiorId)
+                    : getExteriorCoord(fx.vertexId ?? 0);
+                const target =
+                  fx.kind === 'bolt-enemy'
+                    ? { x: 590, y: -32 }
+                    : { x: 10, y: -32 };
+                const ctrlX = (origin.x + target.x) / 2;
+                const ctrlY = Math.min(origin.y, target.y) - 65;
+                const d = `M ${origin.x} ${origin.y} Q ${ctrlX} ${ctrlY} ${target.x} ${target.y}`;
+                const strokeCol =
+                  fx.color ?? (fx.kind === 'bolt-enemy' ? '#fae6a8' : '#fb7185');
+                return (
+                  <g key={fx.id}>
+                    <path
+                      d={d}
+                      pathLength={100}
+                      fill="none"
+                      stroke={strokeCol}
+                      strokeWidth={3.6}
+                      strokeLinecap="round"
+                      className="animate-arc-draw-fade"
+                    />
+                    <circle r={4.5} fill={strokeCol}>
+                      <animateMotion
+                        dur="0.52s"
+                        repeatCount="1"
+                        fill="freeze"
+                        path={d}
+                      />
+                      <animate
+                        attributeName="opacity"
+                        values="0;1;1;0"
+                        keyTimes="0;0.15;0.82;1"
+                        dur="0.52s"
+                        fill="freeze"
+                      />
+                    </circle>
+                  </g>
+                );
+              }
+
+              if (
+                fx.kind === 'move' &&
+                fx.vertexId !== undefined &&
+                fx.toVertexId !== undefined
+              ) {
+                const from = getExteriorCoord(fx.vertexId);
+                const to = getExteriorCoord(fx.toVertexId);
+                const ctrlX = (from.x + to.x + WHEEL_CENTER.x) / 3;
+                const ctrlY = (from.y + to.y + WHEEL_CENTER.y) / 3;
+                const d = `M ${from.x} ${from.y} Q ${ctrlX} ${ctrlY} ${to.x} ${to.y}`;
+                return (
+                  <g key={fx.id}>
+                    <path
+                      d={d}
+                      pathLength={100}
+                      fill="none"
+                      stroke={fx.color ?? '#f2cf6c'}
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      className="animate-arc-draw-fade"
+                    />
+                    <g transform={`translate(${to.x}, ${to.y})`}>
+                      <circle
+                        r={38}
+                        fill="none"
+                        stroke={fx.color ?? '#f2cf6c'}
+                        strokeWidth={2.5}
+                        className="animate-sigil-shockwave"
+                      />
+                    </g>
+                  </g>
+                );
+              }
+
+              if (fx.vertexId === undefined) return null;
+              const pos = getExteriorCoord(fx.vertexId);
+              const c = fx.color ?? '#f2cf6c';
+
+              if (fx.kind === 'deploy') {
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <circle
+                      r={40}
+                      fill="none"
+                      stroke={c}
+                      strokeWidth={2.8}
+                      className="animate-sigil-shockwave"
+                    />
+                    <circle
+                      r={32}
+                      fill="none"
+                      stroke="#fae6a8"
+                      strokeWidth={1.6}
+                      className="animate-sigil-shockwave"
+                      style={{ animationDelay: '90ms' }}
+                    />
+                  </g>
+                );
+              }
+
+              if (fx.kind === 'sleep') {
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <circle
+                      r={38}
+                      fill="rgba(56, 189, 248, 0.14)"
+                      stroke="#7dd3fc"
+                      strokeWidth={2.2}
+                      className="animate-sigil-converge"
+                    />
+                    {fx.label && (
+                      <text
+                        y={-40}
+                        textAnchor="middle"
+                        className="font-mono text-[10px] font-bold animate-svg-fx-label"
+                        fill="#bae6fd"
+                        stroke="#0a090b"
+                        strokeWidth={2.5}
+                        paintOrder="stroke"
+                      >
+                        {fx.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              }
+
+              if (fx.kind === 'recall') {
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <circle
+                      r={40}
+                      fill="none"
+                      stroke="#f2cf6c"
+                      strokeWidth={2.4}
+                      className="animate-sigil-converge"
+                    />
+                  </g>
+                );
+              }
+
+              if (fx.kind === 'scarify') {
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <line
+                      x1={-32}
+                      y1={-32}
+                      x2={32}
+                      y2={32}
+                      pathLength={100}
+                      stroke="#fecdd3"
+                      strokeWidth={4}
+                      strokeLinecap="round"
+                      className="animate-slash-cut"
+                    />
+                    <line
+                      x1={-28}
+                      y1={-28}
+                      x2={28}
+                      y2={28}
+                      pathLength={100}
+                      stroke="#fb7185"
+                      strokeWidth={7}
+                      strokeOpacity={0.45}
+                      strokeLinecap="round"
+                      className="animate-slash-cut"
+                    />
+                    <circle
+                      r={36}
+                      fill="none"
+                      stroke="#fb7185"
+                      strokeWidth={2}
+                      className="animate-sigil-shockwave"
+                    />
+                  </g>
+                );
+              }
+
+              if (fx.kind === 'awaken' || fx.kind === 'ultime') {
+                const isUltime = fx.kind === 'ultime';
+                const ringCol = isUltime ? '#fb7185' : '#fb923c';
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <circle
+                      r={isUltime ? 48 : 42}
+                      fill="none"
+                      stroke={ringCol}
+                      strokeWidth={isUltime ? 3.8 : 3}
+                      className="animate-sigil-shockwave"
+                    />
+                    <circle
+                      r={30}
+                      fill={isUltime ? 'rgba(251, 113, 133, 0.25)' : 'rgba(251, 146, 60, 0.22)'}
+                      className="animate-sigil-shockwave"
+                      style={{ animationDelay: '70ms' }}
+                    />
+                    <text
+                      y={-42}
+                      textAnchor="middle"
+                      className="font-mono text-[11px] font-extrabold animate-svg-fx-label"
+                      fill={isUltime ? '#fecdd3' : '#fed7aa'}
+                      stroke="#0a090b"
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {fx.label ?? (isUltime ? 'ULTIME !' : 'ÉVEIL !')}
+                    </text>
+                  </g>
+                );
+              }
+
+              if (fx.kind === 'rupture') {
+                const shards = Array.from({ length: 8 }).map((_, i) => {
+                  const angle = (i * Math.PI * 2) / 8 + 0.25;
+                  const dist = i % 2 === 0 ? 48 : 34;
+                  return {
+                    tx: Math.cos(angle) * dist,
+                    ty: Math.sin(angle) * dist,
+                    rot: (i % 2 === 0 ? 1 : -1) * (110 + i * 22),
+                  };
+                });
+                return (
+                  <g key={fx.id} transform={`translate(${pos.x}, ${pos.y})`}>
+                    <circle
+                      r={44}
+                      fill="rgba(224, 79, 95, 0.22)"
+                      stroke="#fb7185"
+                      strokeWidth={3.2}
+                      className="animate-sigil-shockwave"
+                    />
+                    {shards.map((s, idx) => (
+                      <polygon
+                        key={idx}
+                        points="-5,-3 4,-5 6,4 -3,6"
+                        fill={idx % 2 === 0 ? '#fda4af' : '#f2cf6c'}
+                        className="animate-shard-burst"
+                        style={
+                          {
+                            '--tx': `${s.tx.toFixed(1)}px`,
+                            '--ty': `${s.ty.toFixed(1)}px`,
+                            '--rot': `${s.rot}deg`,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                    <text
+                      y={-42}
+                      textAnchor="middle"
+                      className="font-mono text-[11px] font-extrabold animate-svg-fx-label"
+                      fill="#fda4af"
+                      stroke="#0a090b"
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {fx.label ?? 'RUPTURE !'}
+                    </text>
+                  </g>
+                );
+              }
+
+              return null;
+            })}
+          </g>
+        )}
       </svg>
 
       {/* Bottom Compact Visual Legend & Live Node Inspector */}

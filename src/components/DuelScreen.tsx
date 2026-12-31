@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -24,6 +24,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { DEMON_ART, RITUAL_ARENA_BG } from '../assets/artwork';
+import { soundEngine } from '../audio/soundEngine';
 import { formatCircleName } from '../engine/demons';
 import { ELEMENTS } from '../engine/elements';
 import {
@@ -60,10 +61,11 @@ function formatQualitativeWearReason(label: string): string {
     .trim();
 }
 import { useGame } from '../store/gameStore';
+import { AnimatedCohesionBar } from './AnimatedUI';
 import { RelicArtwork } from './RelicArtwork';
 import { ElementIcon, RelicCard } from './RelicCard';
 import { AbilityPill, KeywordIcon, ResourceAmount } from './ResourceIcon';
-import { RitualWheel } from './RitualWheel';
+import { RitualWheel, type WheelBoardFx } from './RitualWheel';
 import { TutorialOverlay } from './TutorialOverlay';
 
 type HoverAction = 'sleep' | 'scarify' | 'recall' | null;
@@ -78,6 +80,20 @@ interface TurnFxSnapshot {
   brokenNames: string[];
   bonusPa: number;
   bonusLoot: { essence: number; goldPowder: number; fragments: number };
+}
+
+interface FinisherState {
+  outcome: 'victory' | 'defeat';
+  demonCohesionAfter: number;
+  playerCohesionAfter: number;
+}
+
+interface CircleHeraldState {
+  key: string;
+  circleLabel: string;
+  demonName: string;
+  demonTitle: string;
+  transgressionName: string;
 }
 
 export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
@@ -113,6 +129,77 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
   const [hoverAction, setHoverAction] = useState<HoverAction>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('summary');
   const [turnFx, setTurnFx] = useState<TurnFxSnapshot | null>(null);
+  const [boardFx, setBoardFx] = useState<WheelBoardFx[]>([]);
+  const [arenaShake, setArenaShake] = useState<{
+    key: number;
+    level: 'light' | 'heavy';
+  } | null>(null);
+  const [herald, setHerald] = useState<CircleHeraldState | null>(null);
+  const [finisherState, setFinisherState] = useState<FinisherState | null>(null);
+  const fxTimersRef = useRef<number[]>([]);
+  const finisherTimerRef = useRef<number | null>(null);
+  const shownHeraldKeyRef = useRef<string | null>(null);
+  const fxSeqRef = useRef<number>(0);
+
+  const emitBoardFx = useCallback((items: Omit<WheelBoardFx, 'id'>[]) => {
+    if (items.length === 0) return;
+    const stamped = items.map((item) => {
+      fxSeqRef.current += 1;
+      return { ...item, id: `fx-${fxSeqRef.current}` };
+    });
+    const ids = new Set(stamped.map((s) => s.id));
+    setBoardFx((prev) => [...prev, ...stamped]);
+    const timer = window.setTimeout(() => {
+      setBoardFx((prev) => prev.filter((item) => !ids.has(item.id)));
+      fxTimersRef.current = fxTimersRef.current.filter((t) => t !== timer);
+    }, 980);
+    fxTimersRef.current.push(timer);
+  }, []);
+
+  const triggerArenaShake = useCallback((level: 'light' | 'heavy') => {
+    setArenaShake({ key: Date.now() + Math.random(), level });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const t of fxTimersRef.current) {
+        window.clearTimeout(t);
+      }
+      fxTimersRef.current = [];
+      if (finisherTimerRef.current !== null) {
+        window.clearTimeout(finisherTimerRef.current);
+        finisherTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!arenaShake) return;
+    const timer = window.setTimeout(
+      () => setArenaShake(null),
+      arenaShake.level === 'heavy' ? 460 : 300
+    );
+    return () => window.clearTimeout(timer);
+  }, [arenaShake]);
+
+  // Heraldic Circle Entry Banner when starting a new duel (Turn 1)
+  useEffect(() => {
+    if (!duel || duel.turn !== 1) return;
+    // Wait until tutorial intro modal is dismissed so banner is visible on the board
+    if (campaign.tutorialActive && !campaign.tutorialIntroSeen) return;
+    const key = `${duel.circle}-${duel.demon.id}`;
+    if (shownHeraldKeyRef.current === key) return;
+    shownHeraldKeyRef.current = key;
+    setHerald({
+      key,
+      circleLabel: formatCircleName(duel.circle),
+      demonName: duel.demon.name,
+      demonTitle: duel.demon.title,
+      transgressionName: duel.transgression.name,
+    });
+    const timer = window.setTimeout(() => setHerald(null), 1900);
+    return () => window.clearTimeout(timer);
+  }, [duel, campaign.tutorialActive, campaign.tutorialIntroSeen]);
 
   useEffect(() => {
     if (!turnFx) return;
@@ -316,6 +403,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
   const totalPaOrbs = Math.max(duel.pa, duel.maxPa);
 
   const handleSelectVertex = (vertexId: number) => {
+    if (finisherState) return;
     if (
       !isTutorialActionAllowed(tutorialStep, {
         kind: 'vertex-select',
@@ -328,6 +416,16 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
 
     if (movingFromVertex !== null) {
       if (slot.playerRelic === null && duel.pa > 0) {
+        const movingRelicId = duel.slots[movingFromVertex]?.playerRelic?.relicId;
+        const movingRelic = movingRelicId ? duel.relics[movingRelicId] : null;
+        emitBoardFx([
+          {
+            kind: 'move',
+            vertexId: movingFromVertex,
+            toVertexId: vertexId,
+            color: movingRelic ? ELEMENTS[movingRelic.element].color : '#f2cf6c',
+          },
+        ]);
         moveRelicAction(movingFromVertex, vertexId);
         setSelectedDeployedVertex(vertexId);
         setMovingFromVertex(null);
@@ -340,6 +438,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
     }
 
     if (selectedGrimoireRelicId && slot.playerRelic === null && duel.pa > 0) {
+      const placed = duel.relics[selectedGrimoireRelicId];
+      emitBoardFx([
+        {
+          kind: 'deploy',
+          vertexId,
+          color: placed ? ELEMENTS[placed.element].color : '#f2cf6c',
+        },
+      ]);
+      triggerArenaShake('light');
       deployRelicAction(selectedGrimoireRelicId, vertexId);
       setSelectedGrimoireRelicId(null);
       setSelectedDeployedVertex(vertexId);
@@ -358,6 +465,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
   };
 
   const handleResolveTurn = () => {
+    if (finisherState) return;
     if (
       !isTutorialActionAllowed(tutorialStep, {
         kind: 'duel-command',
@@ -367,6 +475,65 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
       return;
     }
     const currentPreview = simulateTurn(duel);
+    const fxBatch: Omit<WheelBoardFx, 'id'>[] = [];
+
+    for (const pt of currentPreview.interiorPoints) {
+      if (pt.ownerAfter === 'player') {
+        fxBatch.push({
+          kind: 'bolt-enemy',
+          interiorId: pt.id,
+          color: ELEMENTS[pt.element].color,
+        });
+      } else if (pt.ownerAfter === 'enemy') {
+        fxBatch.push({
+          kind: 'bolt-player',
+          interiorId: pt.id,
+          color: '#fb7185',
+        });
+      }
+    }
+
+    if (currentPreview.playerPentacleResonance) {
+      fxBatch.push({
+        kind: 'pentacle-nova',
+        color: '#f2cf6c',
+        label: `PENTACLE +${currentPreview.playerPentacleBonusDamage}`,
+      });
+    }
+
+    let anyBreak = false;
+    for (const w of currentPreview.relicWear) {
+      if (w.willBreak) {
+        anyBreak = true;
+        fxBatch.push({
+          kind: 'rupture',
+          vertexId: w.vertexId,
+          label: 'RUPTURE !',
+        });
+      } else if (w.willAwaken) {
+        fxBatch.push({
+          kind: 'awaken',
+          vertexId: w.vertexId,
+          label: 'ÉVEIL !',
+        });
+      }
+    }
+
+    if (anyBreak) {
+      soundEngine.play('shatter');
+    }
+
+    emitBoardFx(fxBatch);
+
+    const heavyHit =
+      currentPreview.damageToEnemy >= 3 ||
+      currentPreview.damageToPlayer >= 2 ||
+      currentPreview.playerPentacleResonance ||
+      anyBreak ||
+      currentPreview.willWin ||
+      currentPreview.playerCohesionAfter <= 0;
+    triggerArenaShake(heavyHit ? 'heavy' : 'light');
+
     setTurnFx({
       key: Date.now(),
       damageToEnemy: currentPreview.damageToEnemy,
@@ -385,17 +552,44 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
     setSelectedDeployedVertex(null);
     setMovingFromVertex(null);
     setHoverAction(null);
+
+    const isLethal =
+      currentPreview.willWin || currentPreview.playerCohesionAfter <= 0;
+    if (isLethal) {
+      soundEngine.play('finisher');
+      setFinisherState({
+        outcome: currentPreview.willWin ? 'victory' : 'defeat',
+        demonCohesionAfter: currentPreview.enemyCohesionAfter,
+        playerCohesionAfter: currentPreview.playerCohesionAfter,
+      });
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      finisherTimerRef.current = window.setTimeout(() => {
+        finisherTimerRef.current = null;
+        resolveTurnAction();
+      }, reduced ? 220 : 880);
+      return;
+    }
+
     resolveTurnAction();
   };
 
+  const displayedPlayerCohesion = finisherState
+    ? finisherState.playerCohesionAfter
+    : duel.playerCohesion;
+  const displayedEnemyCohesion = finisherState
+    ? finisherState.demonCohesionAfter
+    : duel.enemyCohesion;
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-2 px-3 py-2">
+    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-1.5 px-3 py-1.5">
       {/* Slim Tactical Top HUD */}
-      <header className="relative z-30 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.08] bg-obsidian-900/90 px-3.5 py-2 shadow-lg md:grid-cols-12 md:items-center">
+      <header className="relative z-30 grid grid-cols-1 gap-2 rounded-xl border border-white/[0.08] bg-obsidian-900/90 px-3.5 py-2 shadow-lg md:grid-cols-[1fr_auto_1.15fr] md:items-center md:gap-3">
         {/* Player Cohesion */}
         <div
           key={`p-coh-${turnFx?.key ?? 0}`}
-          className={`md:col-span-4 ${
+          className={`min-w-0 ${
             turnFx && turnFx.damageToPlayer > 0 ? 'animate-hit-shake' : ''
           }`}
         >
@@ -429,7 +623,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   title={`${activeSeal.name} : ${activeSeal.summary}`}
                 >
                   <Award className="h-2.5 w-2.5" />
-                  {activeSeal.name.replace('Sceau ', '')}
+                  {activeSeal.name.replace(/^Sceau (du |de l’|de |d’)/, '')}
                 </span>
               )}
             </div>
@@ -454,14 +648,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             </span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-obsidian-950 border border-white/5">
-              <div
-                className="h-full bg-gradient-to-r from-gold-600 to-gold-300 transition-all duration-300"
-                style={{
-                  width: `${(duel.playerCohesion / duel.playerMaxCohesion) * 100}%`,
-                }}
-              />
-            </div>
+            <AnimatedCohesionBar
+              current={displayedPlayerCohesion}
+              max={duel.playerMaxCohesion}
+              projectedAfter={
+                finisherState ? undefined : preview.playerCohesionAfter
+              }
+              variant="player"
+              className="h-2 flex-1"
+            />
             {hasPendingLoot && (
               <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px]">
                 {duel.pendingLoot.essence > 0 && (
@@ -494,7 +689,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         </div>
 
         {/* Compact Transgression Badge + Instant Visual Cheat-Sheet Popover */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 md:col-span-4">
+        <div className="flex flex-wrap items-center justify-center gap-1 md:flex-col lg:flex-row lg:gap-1.5">
           <div
             className="group/trans relative inline-flex max-w-full cursor-help items-center gap-1.5 rounded-lg border border-ether-500/45 bg-ether-900/25 px-2.5 py-1.5 text-xs transition hover:border-ether-400/75"
             title={duel.transgression.description}
@@ -584,7 +779,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         </div>
 
         {/* Demon Cohesion + Avatar + Utility Buttons */}
-        <div className="flex items-center gap-2.5 md:col-span-4">
+        <div className="flex min-w-0 items-center gap-2.5">
           <img
             src={DEMON_ART[duel.demon.id]}
             alt={duel.demon.name}
@@ -594,7 +789,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             }`}
           />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span
                 className="inline-flex min-w-0 items-center gap-1 truncate font-display font-bold tracking-wide text-blood-400"
                 title={`Cohésion (Vie) de ${duel.demon.name}. Réduisez-la à 0 pour vaincre ce Cercle !`}
@@ -602,7 +797,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 <Heart className="h-3.5 w-3.5 shrink-0 text-blood-400 fill-blood-500/35" />
                 <span className="truncate">{duel.demon.name}</span>
               </span>
-              <span className="font-mono text-sm font-bold text-parchment-50">
+              <span className="shrink-0 whitespace-nowrap font-mono text-sm font-bold text-parchment-50">
                 {duel.enemyCohesion}
                 {preview.damageToEnemy > 0 && (
                   <span className="text-emerald-400">
@@ -615,14 +810,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 </span>
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-obsidian-950 border border-white/5">
-              <div
-                className="h-full bg-gradient-to-r from-blood-600 to-blood-400 transition-all duration-300"
-                style={{
-                  width: `${(duel.enemyCohesion / duel.enemyMaxCohesion) * 100}%`,
-                }}
-              />
-            </div>
+            <AnimatedCohesionBar
+              current={displayedEnemyCohesion}
+              max={duel.enemyMaxCohesion}
+              projectedAfter={
+                finisherState ? undefined : preview.enemyCohesionAfter
+              }
+              variant="enemy"
+              className="mt-1 h-2 w-full"
+            />
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
@@ -675,7 +871,16 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
       {/* Main Arena: Ritual Wheel Stage + 3-Tab Command Sidebar */}
       <main className="grid flex-1 grid-cols-1 gap-2.5 md:grid-cols-12">
         {/* Left: Sanctuary Wheel Stage */}
-        <section className="relative flex flex-col items-center justify-between overflow-hidden rounded-xl border border-gold-500/20 bg-obsidian-950 p-2 shadow-inner md:col-span-7 xl:col-span-8">
+        <section
+          key={arenaShake ? `arena-${arenaShake.key}` : 'arena-stable'}
+          className={`relative flex flex-col items-center justify-between overflow-hidden rounded-xl border border-gold-500/20 bg-obsidian-950 p-2 shadow-inner md:col-span-7 xl:col-span-8 ${
+            arenaShake
+              ? arenaShake.level === 'heavy'
+                ? 'animate-arena-shake-heavy'
+                : 'animate-arena-shake-light'
+              : ''
+          }`}
+        >
           <div className="pointer-events-none absolute inset-0">
             <img
               src={RITUAL_ARENA_BG}
@@ -685,6 +890,52 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             />
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(10,9,11,0.28)_0%,rgba(10,9,11,0.62)_72%,rgba(10,9,11,0.88)_100%)]" />
           </div>
+
+          {/* Heraldic Circle Entry Banner */}
+          {herald && !finisherState && (
+            <div
+              key={herald.key}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1/2 z-30 w-[86%] max-w-md rounded-xl border border-gold-400/55 bg-obsidian-950/90 px-6 py-4 text-center shadow-[0_18px_60px_rgba(0,0,0,0.9)] backdrop-blur-md animate-circle-herald"
+            >
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-gold-300">
+                {herald.circleLabel}
+              </div>
+              <div className="mt-1 font-display text-2xl font-extrabold tracking-wider text-parchment-50">
+                {herald.demonName}
+              </div>
+              <div className="text-xs italic text-parchment-300">
+                {herald.demonTitle}
+              </div>
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-ether-500/45 bg-ether-900/40 px-3 py-0.5 font-mono text-[10px] font-semibold text-ether-200">
+                <ShieldAlert className="h-3 w-3" /> {herald.transgressionName}
+              </div>
+            </div>
+          )}
+
+          {/* Finisher Climax Banner (Victory / Defeat) */}
+          {finisherState && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 left-1/2 z-40 w-[92%] max-w-lg rounded-2xl border px-7 py-5 text-center shadow-[0_24px_80px_rgba(0,0,0,0.95)] backdrop-blur-md animate-finisher-banner ${
+                finisherState.outcome === 'victory'
+                  ? 'border-gold-300/80 bg-gradient-to-b from-obsidian-900/95 via-obsidian-950/95 to-emerald-950/90'
+                  : 'border-blood-400/80 bg-gradient-to-b from-obsidian-950/95 to-blood-900/90'
+              }`}
+            >
+              <div
+                className={`font-display text-xl font-extrabold uppercase sm:text-2xl ${
+                  finisherState.outcome === 'victory'
+                    ? 'text-gold-200 drop-shadow-[0_0_18px_rgba(242,207,108,0.65)]'
+                    : 'text-rose-200 drop-shadow-[0_0_18px_rgba(224,79,95,0.65)]'
+                }`}
+              >
+                {finisherState.outcome === 'victory'
+                  ? 'Sceau Brisé — Gardien Banni'
+                  : 'Cohésion Astrale Effondrée'}
+              </div>
+            </div>
+          )}
 
           {/* Turn Resolution Floating FX */}
           {turnFx && (
@@ -782,6 +1033,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               movingFromVertex={movingFromVertex}
               hoveredVertex={hoveredVertex}
               tutorialTargetVertex={tutorialTargetVertex}
+              boardFx={boardFx}
               onSelectVertex={handleSelectVertex}
               onHoverVertex={setHoveredVertex}
             />
@@ -961,6 +1213,16 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
                     setHoverAction(null);
+                    soundEngine.play('sleep');
+                    emitBoardFx([
+                      {
+                        kind: 'sleep',
+                        vertexId: selectedDeployedVertex,
+                        label: selectedDeployed.sleeping
+                          ? 'RÉVEILLÉE'
+                          : 'EN VEILLE',
+                      },
+                    ]);
                     toggleSleepAction(selectedDeployedVertex);
                   }}
                   className="flex flex-col items-start rounded-lg border border-sky-700/50 bg-sky-950/50 px-2.5 py-1.5 text-left text-sky-200 hover:border-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
@@ -993,6 +1255,22 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
                     setHoverAction(null);
+                    const wasAboveThreshold = selectedRelic.integrity > 50;
+                    emitBoardFx([
+                      { kind: 'scarify', vertexId: selectedDeployedVertex },
+                      wasAboveThreshold
+                        ? {
+                            kind: 'awaken',
+                            vertexId: selectedDeployedVertex,
+                            label: 'ÉVEIL !',
+                          }
+                        : {
+                            kind: 'ultime',
+                            vertexId: selectedDeployedVertex,
+                            label: 'ULTIME +3 !',
+                          },
+                    ]);
+                    triggerArenaShake(wasAboveThreshold ? 'light' : 'heavy');
                     scarifyRelicAction(selectedDeployedVertex);
                   }}
                   className={`flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -1039,6 +1317,9 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   onMouseLeave={() => setHoverAction(null)}
                   onClick={() => {
                     setHoverAction(null);
+                    emitBoardFx([
+                      { kind: 'recall', vertexId: selectedDeployedVertex },
+                    ]);
                     setSelectedDeployedVertex(null);
                     recallRelicAction(selectedDeployedVertex);
                   }}
@@ -1144,7 +1425,10 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
             </div>
 
             {inspectorTab === 'summary' ? (
-              <div className="mt-2.5 flex flex-1 flex-col gap-2.5">
+              <div
+                key="tab-summary"
+                className="mt-2.5 flex flex-1 flex-col gap-2.5 animate-tab-panel"
+              >
                 {/* 3 Outcome KPIs with explicit formula breakdown */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div
@@ -1329,7 +1613,10 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 )}
               </div>
             ) : inspectorTab === 'wear' ? (
-              <div className="mt-2.5 flex-1 space-y-2 overflow-y-auto max-h-[240px] pr-1">
+              <div
+                key="tab-wear"
+                className="mt-2.5 flex-1 space-y-2 overflow-y-auto max-h-[240px] pr-1 animate-tab-panel"
+              >
                 <div className="rounded-md border border-white/[0.06] bg-obsidian-950/80 px-2 py-1 font-mono text-[9.5px] text-parchment-400">
                   <strong className="text-emerald-300">Maintien</strong> = préservée · <strong className="text-amber-300">Pression</strong> = s’use · <strong className="text-blood-400">Friction</strong> = choc brutal · <strong className="text-orange-300">Fissurée</strong> = Éveil
                 </div>
@@ -1479,7 +1766,10 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               </div>
             ) : (
               /* Full Battle History Log Tab */
-              <div className="mt-2.5 flex-1 space-y-1.5 overflow-y-auto max-h-[240px] pr-1 text-xs">
+              <div
+                key="tab-log"
+                className="mt-2.5 flex-1 space-y-1.5 overflow-y-auto max-h-[240px] pr-1 text-xs animate-tab-panel"
+              >
                 {duel.log.map((entry, idx) => (
                   <div
                     key={`${entry.turn}-${idx}`}
@@ -1501,13 +1791,14 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               <button
                 type="button"
                 disabled={
+                  Boolean(finisherState) ||
                   !isTutorialActionAllowed(tutorialStep, {
                     kind: 'duel-command',
                     command: 'resolve',
                   })
                 }
                 onClick={handleResolveTurn}
-                className={`flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-4 py-2.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`btn-sheen flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gold-600 via-gold-500 to-gold-400 px-4 py-2.5 font-display text-sm font-bold tracking-wider text-obsidian-950 shadow-lg transition hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   tutorialStep?.highlightTarget === 'cta:resolve'
                     ? 'tutorial-highlight'
                     : ''
@@ -1524,8 +1815,8 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
       </main>
 
       {/* Bottom Tray: Visual PA Orbs + Undo/Reset Turn + Streamlined Grimoire */}
-      <footer className="rounded-xl border border-white/[0.08] bg-obsidian-900/80 p-2.5 shadow-lg">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+      <footer className="rounded-xl border border-white/[0.08] bg-obsidian-900/80 p-2 shadow-lg">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-xs font-bold uppercase tracking-wider text-parchment-200">
               Reliquaire
@@ -1542,12 +1833,12 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   return (
                     <span
                       key={idx}
-                      className={`h-2.5 w-2.5 rounded-full transition ${
+                      className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
                         filled
                           ? isBonus
-                            ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]'
-                            : 'bg-gold-300 shadow-[0_0_6px_rgba(242,207,108,0.75)]'
-                          : 'bg-obsidian-800 border border-white/10'
+                            ? 'scale-110 bg-amber-300 shadow-[0_0_9px_rgba(252,211,77,0.95)]'
+                            : 'scale-100 bg-gold-300 shadow-[0_0_7px_rgba(242,207,108,0.8)]'
+                          : 'scale-75 bg-obsidian-800 border border-white/10 opacity-50'
                       }`}
                     />
                   );
@@ -1612,7 +1903,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {duel.grimoire.map((entry) => {
+          {duel.grimoire.map((entry, idx) => {
             const relic = duel.relics[entry.relicId];
             if (!relic) return null;
             const deployedSlot = duel.slots.find(
@@ -1632,6 +1923,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 key={entry.relicId}
                 relic={relic}
                 compact
+                staggerIndex={idx}
                 selected={isSelected}
                 ready={ready}
                 deployedAtLabel={

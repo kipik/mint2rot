@@ -154,7 +154,7 @@ export const BinderScreen: React.FC = () => {
       />
 
       {tab === 'squad' ? (
-        <>
+        <div key="tab-squad" className="flex flex-col gap-4 animate-tab-panel">
           {readySquadCount < 4 && (
             <div className="flex items-center gap-2 rounded-xl border border-blood-500/50 bg-blood-900/30 px-4 py-2.5 text-xs text-parchment-200">
               <ShieldAlert className="h-4 w-4 text-blood-400" />
@@ -164,12 +164,17 @@ export const BinderScreen: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {allRelics.map((relic) => {
+            {allRelics.map((relic, idx) => {
               const inSquad = campaign.squadIds.includes(relic.instanceId);
               return (
                 <div
                   key={relic.instanceId}
-                  className={`flex flex-col gap-2 rounded-xl border p-2.5 transition ${
+                  style={
+                    {
+                      '--stagger-idx': Math.min(idx, 10),
+                    } as React.CSSProperties
+                  }
+                  className={`flex flex-col gap-2 rounded-xl border p-2.5 transition animate-card-cascade ${
                     inSquad
                       ? 'border-emerald-500/40 bg-emerald-950/15'
                       : 'border-white/[0.06] bg-obsidian-900/45'
@@ -178,6 +183,7 @@ export const BinderScreen: React.FC = () => {
                   <RelicCard
                     relic={relic}
                     selected={inSquad}
+                    staggerIndex={idx}
                     tutorialHighlight={
                       tutorialStep?.highlightTarget === 'binder:squad' &&
                       !inSquad &&
@@ -231,17 +237,25 @@ export const BinderScreen: React.FC = () => {
               );
             })}
           </div>
-        </>
+        </div>
       ) : tab === 'bestiary' ? (
         /* Bestiary of the 8 Hell Guardians */
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {ALL_DEMONS_ORDERED.map((demon) => {
+        <div
+          key="tab-bestiary"
+          className="grid grid-cols-1 gap-3.5 md:grid-cols-2 animate-tab-panel"
+        >
+          {ALL_DEMONS_ORDERED.map((demon, idx) => {
             const isDefeated = defeatedDemons.has(demon.id);
             const inNextPresage = nextRoute.has(demon.id);
             return (
               <div
                 key={demon.id}
-                className={`flex gap-3.5 rounded-xl border p-4 transition ${
+                style={
+                  {
+                    '--stagger-idx': Math.min(idx, 10),
+                  } as React.CSSProperties
+                }
+                className={`flex gap-3.5 rounded-xl border p-4 transition animate-card-cascade ${
                   inNextPresage
                     ? 'border-blood-500/55 bg-obsidian-900/90 shadow-lg'
                     : 'border-white/[0.07] bg-obsidian-900/60'
@@ -333,7 +347,7 @@ export const BinderScreen: React.FC = () => {
         </div>
       ) : (
         /* Major Demonologist Seals + 10 Occult Achievements */
-        <div className="flex flex-col gap-5">
+        <div key="tab-seals" className="flex flex-col gap-5 animate-tab-panel">
           {/* Seals Section */}
           <section className="rounded-xl border border-gold-500/30 bg-obsidian-900/75 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -352,13 +366,18 @@ export const BinderScreen: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {ALL_SEALS_ORDERED.map((seal) => {
+              {ALL_SEALS_ORDERED.map((seal, idx) => {
                 const isUnlocked = unlockedSeals.has(seal.id);
                 const isEquipped = campaign.selectedSealId === seal.id;
                 return (
                   <div
                     key={seal.id}
-                    className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition ${
+                    style={
+                      {
+                        '--stagger-idx': Math.min(idx, 10),
+                      } as React.CSSProperties
+                    }
+                    className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition animate-card-cascade ${
                       isEquipped
                         ? 'border-gold-400 bg-obsidian-850 shadow-[0_0_18px_rgba(242,207,108,0.18)]'
                         : isUnlocked

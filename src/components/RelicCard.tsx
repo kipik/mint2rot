@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Flame,
   Wind,
@@ -166,6 +166,7 @@ function CrackOverlay({
         <path
           key={idx}
           d={d}
+          pathLength={100}
           fill="none"
           stroke={strokeColor}
           strokeWidth={relic.gilded ? 2.1 : isGlowing ? 1.6 : 1.1}
@@ -173,10 +174,10 @@ function CrackOverlay({
           strokeLinejoin="round"
           className={
             relic.gilded
-              ? 'animate-gold-shimmer'
+              ? 'animate-crack-draw animate-gold-shimmer'
               : isGlowing
-                ? 'animate-crack-pulse'
-                : 'opacity-55'
+                ? 'animate-crack-draw animate-crack-pulse'
+                : 'animate-crack-draw opacity-55'
           }
           style={{ color: strokeColor }}
         />
@@ -197,6 +198,7 @@ interface RelicCardProps {
   wearPreview?: RelicWearPreview;
   compact?: boolean;
   tutorialHighlight?: boolean;
+  staggerIndex?: number;
   onClick?: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -214,10 +216,14 @@ export const RelicCard: React.FC<RelicCardProps> = ({
   wearPreview,
   compact = false,
   tutorialHighlight = false,
+  staggerIndex,
   onClick,
   onMouseEnter,
   onMouseLeave,
 }) => {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
   const meta = ELEMENTS[relic.element];
   const state = getIntegrityState(relic.integrity);
   const awakened = isAwakenedIntegrity(relic.integrity);
@@ -225,6 +231,104 @@ export const RelicCard: React.FC<RelicCardProps> = ({
   const awakenedAbilityActive = isAwakenedFaceActive(relic);
   const doubleState = isDoubleStateKintsugi(relic);
   const stateInfo = STATE_LABELS[state];
+
+  // State-change visual flash (Awaken, Gild, Sleeve, Purify, Break)
+  const [stateFlash, setStateFlash] = useState<{
+    key: number;
+    color: string;
+  } | null>(null);
+  const prevSnapRef = useRef({
+    awakened,
+    gilded: relic.gilded,
+    sleeved: relic.sleeved,
+    broken: relic.broken,
+    integrity: relic.integrity,
+  });
+
+  useEffect(() => {
+    const prev = prevSnapRef.current;
+    prevSnapRef.current = {
+      awakened,
+      gilded: relic.gilded,
+      sleeved: relic.sleeved,
+      broken: relic.broken,
+      integrity: relic.integrity,
+    };
+
+    let color: string | null = null;
+    if (!prev.gilded && relic.gilded) {
+      color = 'rgba(242, 207, 108, 0.72)'; // Chrysopée gold
+    } else if (!prev.broken && relic.broken) {
+      color = 'rgba(224, 79, 95, 0.75)'; // Rupture blood
+    } else if (!prev.awakened && awakened && !relic.broken) {
+      color = 'rgba(251, 146, 60, 0.7)'; // Awakening ember
+    } else if (!prev.sleeved && relic.sleeved) {
+      color = 'rgba(125, 211, 252, 0.65)'; // Sleeve crystal
+    } else if (relic.integrity > prev.integrity + 5 && !relic.gilded) {
+      color = 'rgba(52, 211, 153, 0.62)'; // Purify emerald
+    }
+
+    if (color) {
+      setStateFlash({ key: Date.now() + Math.random(), color });
+    }
+  }, [awakened, relic.gilded, relic.sleeved, relic.broken, relic.integrity]);
+
+  useEffect(() => {
+    if (!stateFlash) return;
+    const timer = window.setTimeout(() => setStateFlash(null), 680);
+    return () => window.clearTimeout(timer);
+  }, [stateFlash]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (relic.broken || e.pointerType === 'touch') return;
+    const el = buttonRef.current;
+    if (!el) return;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (rafRef.current !== null) return;
+
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const node = buttonRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+      const maxDeg = compact ? 7 : 10;
+      const rx = (0.5 - py) * maxDeg;
+      const ry = (px - 0.5) * maxDeg;
+      node.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+      node.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+      node.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+      node.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+      node.style.setProperty('--glare-op', '1');
+      node.style.setProperty('--lift', '-2px');
+    });
+  };
+
+  const handlePointerLeave = () => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    const el = buttonRef.current;
+    if (el) {
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+      el.style.setProperty('--glare-op', '0');
+      el.style.setProperty('--lift', '0px');
+    }
+    onMouseLeave?.();
+  };
 
   const effCCW =
     relic.baseFlowCCW +
@@ -249,12 +353,27 @@ export const RelicCard: React.FC<RelicCardProps> = ({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       disabled={!onClick}
-      className={`group relative flex flex-col rounded-lg border text-left transition-all duration-150 hover:z-30 ${
+      style={
+        staggerIndex !== undefined
+          ? ({
+              '--stagger-idx': Math.min(staggerIndex, 10),
+            } as React.CSSProperties)
+          : undefined
+      }
+      className={`group relic-card-tilt relative flex flex-col rounded-lg border text-left hover:z-40 ${
+        staggerIndex !== undefined ? 'animate-card-cascade' : ''
+      } ${
+        state === 'critique' && !relic.broken && !selected
+          ? 'animate-critical-tremor'
+          : ''
+      } ${
         compact ? 'p-2' : 'p-3'
       } ${
         tutorialHighlight
@@ -262,14 +381,14 @@ export const RelicCard: React.FC<RelicCardProps> = ({
           : relic.broken
             ? 'border-zinc-800/80 bg-obsidian-950/75 opacity-55 grayscale'
             : selected
-              ? 'border-gold-300 bg-obsidian-800 shadow-[0_0_20px_rgba(242,207,108,0.28)] -translate-y-0.5'
+              ? 'border-gold-300 bg-obsidian-800 shadow-[0_0_22px_rgba(242,207,108,0.32)]'
               : ready
-                ? 'border-emerald-500/45 bg-obsidian-850 hover:border-emerald-400 hover:-translate-y-0.5'
+                ? 'border-emerald-500/45 bg-obsidian-850 hover:border-emerald-400 hover:shadow-[0_6px_18px_rgba(16,185,129,0.16)]'
                 : relic.gilded
-                  ? 'border-gold-500/60 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-gold-300'
+                  ? 'border-gold-500/60 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-gold-300 hover:shadow-[0_6px_20px_rgba(242,207,108,0.22)]'
                   : awakened
-                    ? 'border-orange-500/55 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-orange-400'
-                    : 'border-white/[0.08] bg-obsidian-900/85 hover:border-parchment-400/40'
+                    ? 'border-orange-500/55 bg-gradient-to-b from-obsidian-850 to-obsidian-900 hover:border-orange-400 hover:shadow-[0_6px_20px_rgba(251,146,60,0.2)]'
+                    : 'border-white/[0.08] bg-obsidian-900/85 hover:border-parchment-400/40 hover:shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
       } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
     >
       {/* Tutorial beacon tag */}
@@ -296,7 +415,11 @@ export const RelicCard: React.FC<RelicCardProps> = ({
 
         {/* Subtle parchment/metallic surface glow */}
         <div
-          className="absolute inset-0 opacity-20"
+          className={`absolute inset-0 ${
+            awakened && !relic.broken
+              ? 'animate-awakened-breathe'
+              : 'opacity-20'
+          }`}
           style={{
             background: awakened
               ? `radial-gradient(circle at 50% 45%, ${meta.glowColor}, transparent 72%)`
@@ -311,6 +434,31 @@ export const RelicCard: React.FC<RelicCardProps> = ({
 
         {/* Procedural physical fractures */}
         <CrackOverlay relic={relic} elementColor={meta.color} />
+
+        {/* Dynamic pointer-tracked specular / foil / wax glare */}
+        {!relic.broken && (
+          <div
+            className={`absolute inset-0 ${
+              relic.gilded
+                ? 'relic-glare-foil'
+                : relic.sleeved
+                  ? 'relic-glare-wax'
+                  : 'relic-glare-soft'
+            }`}
+          />
+        )}
+
+        {/* State transition flash burst (Awaken, Gild, Sleeve, Purify, Break) */}
+        {stateFlash && (
+          <div
+            key={stateFlash.key}
+            className="absolute inset-0 rounded-lg animate-card-state-flash"
+            style={{
+              background: `radial-gradient(circle at 50% 50%, ${stateFlash.color}, transparent 72%)`,
+              boxShadow: `inset 0 0 24px ${stateFlash.color}`,
+            }}
+          />
+        )}
       </div>
 
       {/* 1. Header row */}

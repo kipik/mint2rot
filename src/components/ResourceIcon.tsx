@@ -305,19 +305,19 @@ export const AbilityPill: React.FC<AbilityPillProps> = ({
   if (expanded) {
     return (
       <div
-        className={`group/pill relative flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1 text-[10.5px] transition ${pillColors}`}
+        className={`group/pill relative flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md border px-2 py-1 text-[10.5px] transition ${pillColors}`}
         title={`${phaseTitle} : ${desc}${extraNote ? ` · ${extraNote}` : ''}`}
       >
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-black/35 px-1 py-0.5 font-mono text-[8.5px] uppercase tracking-wider opacity-90">
             <PhaseIcon phase={phase} className="w-2.5 h-2.5" />
             {shortPhaseBadge}
           </span>
-          <span className="shrink-0 font-mono font-bold">
+          <span className="shrink-0 whitespace-nowrap font-mono font-bold">
             <AbilityLabelContent ability={ability} />
           </span>
         </div>
-        <span className="truncate font-sans text-[10px] opacity-90">
+        <span className="min-w-0 truncate text-right font-sans text-[10px] opacity-90">
           {micro}
         </span>
         {tooltipPopover}

@@ -1,8 +1,13 @@
 export type SoundKind =
   | 'deploy'
   | 'move'
+  | 'sleep'
   | 'scarify'
   | 'awaken'
+  | 'shatter'
+  | 'finisher'
+  | 'descent'
+  | 'ascent'
   | 'resolve'
   | 'gild'
   | 'purify'
@@ -160,6 +165,10 @@ class SoundEngine {
       case 'move':
         playTone(300, 440, 0.12, 'sine', 0.05);
         break;
+      case 'sleep':
+        playTone(392, 261.6, 0.22, 'sine', 0.05);
+        playTone(293.7, 196, 0.24, 'triangle', 0.03, 0.04);
+        break;
       case 'scarify':
         playTone(620, 140, 0.18, 'sawtooth', 0.07);
         playTone(880, 320, 0.14, 'triangle', 0.05, 0.04);
@@ -167,6 +176,26 @@ class SoundEngine {
       case 'awaken':
         playTone(330, 660, 0.28, 'sine', 0.07);
         playTone(495, 990, 0.35, 'triangle', 0.05, 0.07);
+        break;
+      case 'shatter':
+        playTone(1240, 260, 0.24, 'sawtooth', 0.065);
+        playTone(1760, 480, 0.2, 'triangle', 0.045, 0.03);
+        playTone(110, 52, 0.34, 'triangle', 0.085);
+        break;
+      case 'finisher':
+        playTone(110, 48, 0.55, 'triangle', 0.13);
+        playTone(220, 164, 0.48, 'sawtooth', 0.045);
+        playTone(587.3, 880, 0.42, 'sine', 0.07, 0.1);
+        break;
+      case 'descent':
+        playTone(135, 44, 0.62, 'triangle', 0.12);
+        playTone(196, 98, 0.52, 'sawtooth', 0.032, 0.05);
+        playTone(523, 392, 0.28, 'sine', 0.04, 0.12);
+        break;
+      case 'ascent':
+        playTone(220, 330, 0.22, 'sine', 0.06);
+        playTone(330, 494, 0.24, 'triangle', 0.055, 0.09);
+        playTone(494, 659, 0.34, 'sine', 0.065, 0.19);
         break;
       case 'resolve':
         playTone(146, 98, 0.38, 'triangle', 0.1);

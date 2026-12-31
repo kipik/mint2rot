@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookMarked,
@@ -51,10 +51,19 @@ import {
 } from '../engine/workshop';
 import { getTutorialStep, isTutorialActionAllowed } from '../engine/tutorial';
 import { useGame } from '../store/gameStore';
+import { AnimatedNumber } from './AnimatedUI';
 import { RelicArtwork } from './RelicArtwork';
 import { ElementIcon, RelicCard } from './RelicCard';
 import { AbilityPill, ResourceAmount, ResourceIcon } from './ResourceIcon';
 import { TutorialOverlay } from './TutorialOverlay';
+
+type AthanorFxKind = 'purify' | 'sleeve' | 'gild' | 'reconstruct' | 'forge';
+
+interface AthanorFxState {
+  kind: AthanorFxKind;
+  key: number;
+  label: string;
+}
 
 export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
   onOpenRules,
@@ -91,6 +100,29 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
     forgeChoices[0]?.templateId ?? ''
   );
   const [scarsOpen, setScarsOpen] = useState(false);
+  const [athanorFx, setAthanorFx] = useState<AthanorFxState | null>(null);
+  const pendingForgeSelectRef = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!athanorFx) return;
+    const timer = window.setTimeout(() => setAthanorFx(null), 1020);
+    return () => window.clearTimeout(timer);
+  }, [athanorFx]);
+
+  // Auto-select newly forged relic on the Athanor workbench
+  useEffect(() => {
+    const before = pendingForgeSelectRef.current;
+    if (!before) return;
+    const added = Object.keys(campaign.collection).find((id) => !before.has(id));
+    if (added) {
+      pendingForgeSelectRef.current = null;
+      setSelectedId(added);
+    }
+  }, [campaign.collection]);
+
+  const triggerAthanorFx = (kind: AthanorFxKind, label: string) => {
+    setAthanorFx({ kind, key: Date.now() + Math.random(), label });
+  };
 
   const selectedForgeTemplate =
     forgeChoices.find((t) => t.templateId === selectedForgeTplId) ??
@@ -167,15 +199,18 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
           <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
             <div className="flex items-center gap-1.5 rounded-lg border border-ether-500/30 bg-obsidian-950 px-3 py-1.5 text-ether-300">
               <ResourceIcon kind="essence" />
-              <span>{campaign.resources.essence} Essence</span>
+              <AnimatedNumber value={campaign.resources.essence} showDelta />
+              <span>Essence</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-lg border border-gold-500/30 bg-obsidian-950 px-3 py-1.5 text-gold-300">
               <ResourceIcon kind="goldPowder" />
-              <span>{campaign.resources.goldPowder} Poudre d’Or</span>
+              <AnimatedNumber value={campaign.resources.goldPowder} showDelta />
+              <span>Poudre d’Or</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-obsidian-950 px-3 py-1.5 text-amber-300">
               <ResourceIcon kind="fragments" />
-              <span>{campaign.resources.fragments} Fragments</span>
+              <AnimatedNumber value={campaign.resources.fragments} showDelta />
+              <span>Fragments</span>
             </div>
           </div>
 
@@ -210,7 +245,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                 })
               }
               onClick={startNewExpedition}
-              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-600 to-gold-400 px-4 py-2 font-display text-xs font-bold tracking-wider text-obsidian-950 shadow hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn-sheen flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-600 to-gold-400 px-4 py-2 font-display text-xs font-bold tracking-wider text-obsidian-950 shadow hover:brightness-110 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Compass className="h-4 w-4" />
               Lancer l’Expédition
@@ -287,15 +322,20 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-              {presageDemons.map((demon) => {
+              {presageDemons.map((demon, idx) => {
                 const defeated = (campaign.defeatedDemons ?? []).includes(
                   demon.id
                 );
                 return (
                   <div
-                    key={demon.id}
+                    key={`${campaign.nextExpeditionSeed ?? 0}-${demon.id}`}
+                    style={
+                      {
+                        '--stagger-idx': idx,
+                      } as React.CSSProperties
+                    }
                     title={`${formatCircleName(demon.circle)} · ${demon.name} (Cohésion ${scaleDemonCohesionForPact(demon.maxCohesion, activePact.level)}) — ${demon.transgressionName} : ${demon.transgressionSummary}`}
-                    className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-obsidian-950/80 p-1.5 transition hover:border-blood-400/50"
+                    className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-obsidian-950/80 p-1.5 transition hover:border-blood-400/50 animate-card-cascade"
                   >
                     <img
                       src={DEMON_ART[demon.id]}
@@ -451,12 +491,13 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {allRelics.map((relic) => {
+              {allRelics.map((relic, idx) => {
                 const inSquad = campaign.squadIds.includes(relic.instanceId);
                 return (
                   <div key={relic.instanceId} className="relative flex flex-col">
                     <RelicCard
                       relic={relic}
+                      staggerIndex={idx}
                       selected={selectedRelic?.instanceId === relic.instanceId}
                       tutorialHighlight={
                         tutorialStep?.highlightTarget ===
@@ -490,7 +531,61 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
             {selectedRelic && selectedMeta ? (
               <div className="flex h-full flex-col gap-3.5">
                 {/* Workbench Inspection Header */}
-                <div className="rounded-xl border border-white/[0.08] bg-obsidian-950/75 p-3.5">
+                <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-obsidian-950/75 p-3.5">
+                  {/* Athanor Ritual Overlay FX */}
+                  {athanorFx && (
+                    <div
+                      key={athanorFx.key}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-xl"
+                    >
+                      {athanorFx.kind === 'purify' && (
+                        <div className="absolute inset-x-0 bottom-0 h-full bg-gradient-to-t from-emerald-500/35 via-emerald-400/18 to-transparent animate-athanor-wave" />
+                      )}
+                      {athanorFx.kind === 'sleeve' && (
+                        <div
+                          className="absolute inset-0 rounded-xl ring-2 ring-inset ring-sky-300/80 animate-athanor-nova"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 50% 50%, rgba(125,211,252,0.32), transparent 72%)',
+                          }}
+                        />
+                      )}
+                      {(athanorFx.kind === 'gild' ||
+                        athanorFx.kind === 'forge') && (
+                        <>
+                          <div
+                            className="absolute inset-0 animate-athanor-nova"
+                            style={{
+                              background:
+                                athanorFx.kind === 'gild'
+                                  ? 'radial-gradient(circle at 50% 50%, rgba(250,230,168,0.48), rgba(242,207,108,0.18) 45%, transparent 75%)'
+                                  : 'radial-gradient(circle at 50% 50%, rgba(199,166,255,0.46), rgba(242,207,108,0.16) 45%, transparent 75%)',
+                            }}
+                          />
+                          <div
+                            className={`absolute top-1/2 left-1/2 h-36 w-36 rounded-full border-2 border-dashed animate-athanor-ring ${
+                              athanorFx.kind === 'gild'
+                                ? 'border-gold-300/90'
+                                : 'border-ether-300/90'
+                            }`}
+                          />
+                        </>
+                      )}
+                      {athanorFx.kind === 'reconstruct' && (
+                        <div
+                          className="absolute inset-0 animate-athanor-nova"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 50% 50%, rgba(251,191,36,0.45), rgba(245,158,11,0.15) 45%, transparent 75%)',
+                          }}
+                        />
+                      )}
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold-300/70 bg-obsidian-950/90 px-3.5 py-1 font-mono text-[11px] font-extrabold tracking-wider text-gold-200 shadow-2xl animate-svg-fx-label whitespace-nowrap">
+                        {athanorFx.label}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div
@@ -706,7 +801,10 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           command: 'purify',
                         })
                       }
-                      onClick={() => purifyAction(selectedRelic.instanceId)}
+                      onClick={() => {
+                        triggerAthanorFx('purify', '✦ Souillure Dissipée');
+                        purifyAction(selectedRelic.instanceId);
+                      }}
                       className="flex flex-col items-start rounded-xl border border-emerald-700/50 bg-emerald-950/35 p-2.5 text-left transition hover:border-emerald-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <div className="flex w-full items-center justify-between font-display text-xs font-bold text-emerald-200">
@@ -733,7 +831,10 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           command: 'sleeve',
                         })
                       }
-                      onClick={() => sleeveAction(selectedRelic.instanceId)}
+                      onClick={() => {
+                        triggerAthanorFx('sleeve', '🛡 Gaine Scellée');
+                        sleeveAction(selectedRelic.instanceId);
+                      }}
                       className={`flex flex-col items-start rounded-xl border border-sky-700/50 bg-sky-950/35 p-2.5 text-left transition hover:border-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         tutorialStep?.highlightTarget === 'bench:sleeve'
                           ? 'tutorial-highlight border-gold-300'
@@ -768,7 +869,10 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           command: 'reconstruct',
                         })
                       }
-                      onClick={() => reconstructAction(selectedRelic.instanceId)}
+                      onClick={() => {
+                        triggerAthanorFx('reconstruct', '⚒ Relique Recomposée');
+                        reconstructAction(selectedRelic.instanceId);
+                      }}
                       className={`flex flex-col items-start rounded-xl border border-amber-700/50 bg-amber-950/35 p-2.5 text-left transition hover:border-amber-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         tutorialStep?.highlightTarget === 'bench:reconstruct'
                           ? 'tutorial-highlight border-gold-300'
@@ -814,7 +918,10 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           command: 'gild',
                         })
                       }
-                      onClick={() => gildAction(selectedRelic.instanceId)}
+                      onClick={() => {
+                        triggerAthanorFx('gild', '✦ CHRYSOPÉE ACCOMPLIE');
+                        gildAction(selectedRelic.instanceId);
+                      }}
                       className={`flex flex-col items-start rounded-xl border border-gold-500/60 bg-gold-600/15 p-2.5 text-left transition hover:border-gold-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         tutorialStep?.highlightTarget === 'bench:gild'
                           ? 'tutorial-highlight border-gold-300'
@@ -944,9 +1051,16 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                               command: 'forge',
                             })
                           }
-                          onClick={() =>
-                            forgeRelicAction(selectedForgeTemplate.templateId)
-                          }
+                          onClick={() => {
+                            pendingForgeSelectRef.current = new Set(
+                              Object.keys(campaign.collection)
+                            );
+                            triggerAthanorFx(
+                              'forge',
+                              `✦ ${selectedForgeTemplate.name} Forgée`
+                            );
+                            forgeRelicAction(selectedForgeTemplate.templateId);
+                          }}
                           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-ether-400/60 bg-ether-900/45 py-1.5 font-display text-xs font-bold tracking-wider text-ether-200 transition hover:bg-ether-800/60 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
@@ -969,39 +1083,45 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                       cicatrice(s) · {selectedRelic.duelsSurvived} duel(s)
                     </span>
                     {scarsOpen ? (
-                      <ChevronUp className="h-3.5 w-3.5 text-parchment-400" />
+                      <ChevronUp className="h-3.5 w-3.5 text-parchment-400 transition-transform" />
                     ) : (
-                      <ChevronDown className="h-3.5 w-3.5 text-parchment-400" />
+                      <ChevronDown className="h-3.5 w-3.5 text-parchment-400 transition-transform" />
                     )}
                   </button>
-                  {scarsOpen && (
-                    <div className="border-t border-white/[0.06] px-3 pb-3 pt-2">
-                      {selectedRelic.scars.length === 0 ? (
-                        <p className="text-xs italic text-parchment-500">
-                          Cette relique est encore vierge de toute cicatrice.
-                        </p>
-                      ) : (
-                        <ul className="max-h-28 space-y-1.5 overflow-y-auto pr-1 text-xs">
-                          {selectedRelic.scars.map((scar) => (
-                            <li
-                              key={scar.id}
-                              className="rounded border border-white/5 bg-obsidian-900 px-2.5 py-1.5"
-                            >
-                              <div className="flex items-center justify-between font-semibold text-gold-200">
-                                <span>{scar.label}</span>
-                                <span className="font-mono text-[10px] text-parchment-400">
-                                  {scar.turnOrContext}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-parchment-300">
-                                {scar.detail}
-                              </p>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                  <div
+                    className={`grid transition-[grid-template-rows] duration-250 ease-out ${
+                      scarsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="border-t border-white/[0.06] px-3 pb-3 pt-2">
+                        {selectedRelic.scars.length === 0 ? (
+                          <p className="text-xs italic text-parchment-500">
+                            Cette relique est encore vierge de toute cicatrice.
+                          </p>
+                        ) : (
+                          <ul className="max-h-28 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                            {selectedRelic.scars.map((scar) => (
+                              <li
+                                key={scar.id}
+                                className="rounded border border-white/5 bg-obsidian-900 px-2.5 py-1.5"
+                              >
+                                <div className="flex items-center justify-between font-semibold text-gold-200">
+                                  <span>{scar.label}</span>
+                                  <span className="font-mono text-[10px] text-parchment-400">
+                                    {scar.turnOrContext}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-parchment-300">
+                                  {scar.detail}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             ) : null}

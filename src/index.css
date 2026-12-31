@@ -35,6 +35,12 @@
   --color-ether-900: #221445;
 }
 
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-ritual: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
   body {
     font-family: var(--font-serif);
@@ -62,6 +68,17 @@
   }
 }
 
+@keyframes crack-draw {
+  from {
+    stroke-dashoffset: 100;
+    opacity: 0.15;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
 @keyframes gold-shimmer {
   0%, 100% {
     opacity: 0.85;
@@ -76,9 +93,243 @@
   animation: crack-pulse 2.4s ease-in-out infinite;
 }
 
+.animate-crack-draw {
+  stroke-dasharray: 100;
+  animation: crack-draw 0.52s var(--ease-out-expo) both;
+}
+
 .animate-gold-shimmer {
   animation: gold-shimmer 3s ease-in-out infinite;
 }
+
+/* =========================================================================
+   Screen Transitions, Modals, Tabs & Staggered Cascades
+   ========================================================================= */
+
+@keyframes screen-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes veil-sweep {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.98);
+  }
+  45% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modal-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-panel-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes card-cascade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tab-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-screen-reveal {
+  animation: screen-reveal 0.36s var(--ease-out-expo) both;
+}
+
+.animate-veil-sweep {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(242, 207, 108, 0.22) 0%, rgba(197, 145, 36, 0.08) 38%, rgba(10, 9, 11, 0.78) 100%);
+  animation: veil-sweep 0.36s var(--ease-ritual) forwards;
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 0.22s ease-out both;
+}
+
+.animate-modal-backdrop-out {
+  animation: modal-backdrop-out 0.18s ease-in forwards;
+}
+
+.animate-modal-panel {
+  animation: modal-panel-in 0.3s var(--ease-out-expo) both;
+}
+
+.animate-modal-panel-out {
+  animation: modal-panel-out 0.18s ease-in forwards;
+}
+
+.animate-card-cascade {
+  animation: card-cascade-in 0.42s var(--ease-out-expo) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 55ms);
+}
+
+.animate-tab-panel {
+  animation: tab-panel-in 0.2s var(--ease-out-expo) both;
+}
+
+/* =========================================================================
+   Tactile 3D Relic Card Physics & Material Glare
+   ========================================================================= */
+
+.relic-card-tilt {
+  transform: perspective(780px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  transition:
+    transform 0.22s var(--ease-out-expo),
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    background-color 0.18s ease,
+    opacity 0.2s ease;
+  will-change: transform;
+}
+
+.relic-card-tilt:hover {
+  transition:
+    transform 0.09s ease-out,
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    background-color 0.18s ease,
+    opacity 0.2s ease;
+}
+
+.relic-glare-soft {
+  background: radial-gradient(
+    220px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(250, 230, 168, 0.16),
+    transparent 62%
+  );
+  opacity: var(--glare-op, 0);
+  transition: opacity 0.24s ease;
+}
+
+.relic-glare-foil {
+  background:
+    radial-gradient(
+      210px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(255, 244, 196, 0.36),
+      rgba(242, 207, 108, 0.16) 35%,
+      transparent 70%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 18%,
+      rgba(250, 230, 168, 0.18) 38%,
+      rgba(199, 166, 255, 0.14) 52%,
+      rgba(242, 207, 108, 0.22) 66%,
+      transparent 82%
+    );
+  mix-blend-mode: screen;
+  opacity: var(--glare-op, 0);
+  transition: opacity 0.24s ease;
+}
+
+.relic-glare-wax {
+  background:
+    radial-gradient(
+      190px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(186, 230, 253, 0.34),
+      rgba(56, 189, 248, 0.1) 42%,
+      transparent 72%
+    );
+  mix-blend-mode: screen;
+  opacity: var(--glare-op, 0);
+  transition: opacity 0.24s ease;
+}
+
+@keyframes card-state-flash {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.96);
+  }
+  45% {
+    opacity: 0.55;
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+.animate-card-state-flash {
+  animation: card-state-flash 0.65s var(--ease-out-expo) forwards;
+}
+
+@keyframes awakened-ember-breathe {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.36; }
+}
+
+.animate-awakened-breathe {
+  animation: awakened-ember-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes critical-tremor {
+  0%, 88%, 100% { transform: translateX(0); }
+  91% { transform: translateX(-1.5px); }
+  94% { transform: translateX(1.5px); }
+  97% { transform: translateX(-1px); }
+}
+
+.animate-critical-tremor {
+  animation: critical-tremor 3.2s ease-in-out infinite;
+}
+
+/* =========================================================================
+   Ritual Wheel Astrolabe, Flux & Spatial Combat FX
+   ========================================================================= */
 
 @keyframes flux-stream {
   from {
@@ -87,6 +338,148 @@
   to {
     stroke-dashoffset: 0;
   }
+}
+
+@keyframes astrolabe-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes astrolabe-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.animate-astrolabe-cw {
+  transform-origin: 300px 300px;
+  animation: astrolabe-cw 110s linear infinite;
+}
+
+.animate-astrolabe-ccw {
+  transform-origin: 300px 300px;
+  animation: astrolabe-ccw 82s linear infinite;
+}
+
+@keyframes sigil-shockwave {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.animate-sigil-shockwave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sigil-shockwave 0.65s var(--ease-out-expo) forwards;
+}
+
+@keyframes sigil-converge {
+  0% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+.animate-sigil-converge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sigil-converge 0.55s var(--ease-ritual) forwards;
+}
+
+@keyframes slash-cut {
+  0% {
+    stroke-dashoffset: 120;
+    opacity: 1;
+  }
+  38% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -120;
+    opacity: 0;
+  }
+}
+
+.animate-slash-cut {
+  stroke-dasharray: 120;
+  animation: slash-cut 0.48s var(--ease-out-expo) forwards;
+}
+
+@keyframes shard-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 26px), var(--ty, -26px)) scale(0.35) rotate(var(--rot, 140deg));
+  }
+}
+
+.animate-shard-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shard-burst 0.72s var(--ease-out-expo) forwards;
+}
+
+@keyframes arc-draw-fade {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  60% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -40;
+    opacity: 0;
+  }
+}
+
+.animate-arc-draw-fade {
+  stroke-dasharray: 100;
+  animation: arc-draw-fade 0.68s var(--ease-out-expo) forwards;
+}
+
+@keyframes svg-fx-label {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-16px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
+
+.animate-svg-fx-label {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: svg-fx-label 0.95s var(--ease-out-expo) forwards;
 }
 
 @keyframes friction-ember {
@@ -134,6 +527,75 @@
   }
 }
 
+@keyframes arena-shake-light {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-2.5px, 1px); }
+  45% { transform: translate(2.5px, -1px); }
+  70% { transform: translate(-1.5px, 0.5px); }
+}
+
+@keyframes arena-shake-heavy {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-6px, 2px); }
+  28% { transform: translate(6px, -3px); }
+  44% { transform: translate(-5px, -1.5px); }
+  60% { transform: translate(4px, 2.5px); }
+  78% { transform: translate(-2px, 1px); }
+}
+
+.animate-arena-shake-light {
+  animation: arena-shake-light 0.28s ease-out;
+}
+
+.animate-arena-shake-heavy {
+  animation: arena-shake-heavy 0.44s ease-out;
+}
+
+@keyframes circle-herald-in-out {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.93);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -58%) scale(1.03);
+  }
+}
+
+.animate-circle-herald {
+  animation: circle-herald-in-out 1.85s var(--ease-ritual) forwards;
+}
+
+@keyframes finisher-banner-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.84);
+    letter-spacing: 0.3em;
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.02);
+    letter-spacing: 0.14em;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    letter-spacing: 0.14em;
+  }
+}
+
+.animate-finisher-banner {
+  animation: finisher-banner-in 0.52s var(--ease-out-expo) both;
+}
+
 .animate-flux-stream {
   animation: flux-stream 1.4s linear infinite;
 }
@@ -153,6 +615,23 @@
   animation: pentacle-pulse 2.2s ease-in-out infinite;
 }
 
+@keyframes node-owner-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.07);
+  }
+}
+
+.animate-node-owner-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: node-owner-pulse 2.2s ease-in-out infinite;
+}
+
 .animate-friction-ember {
   transform-box: fill-box;
   transform-origin: center;
@@ -167,6 +646,150 @@
   animation: hit-shake 0.35s ease-in-out;
 }
 
+/* =========================================================================
+   Sanctum Athanor Rituals, Animated Numbers & Title Polish
+   ========================================================================= */
+
+@keyframes athanor-ring-spin {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55) rotate(-40deg);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.32) rotate(130deg);
+  }
+}
+
+.animate-athanor-ring {
+  animation: athanor-ring-spin 0.92s var(--ease-out-expo) forwards;
+}
+
+@keyframes athanor-wave-up {
+  0% {
+    opacity: 0.85;
+    transform: translateY(100%);
+  }
+  55% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-30%);
+  }
+}
+
+.animate-athanor-wave {
+  animation: athanor-wave-up 0.85s var(--ease-ritual) forwards;
+}
+
+@keyframes athanor-gold-nova {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  25% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.animate-athanor-nova {
+  animation: athanor-gold-nova 0.95s var(--ease-out-expo) forwards;
+}
+
+@keyframes resource-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.animate-resource-pop {
+  display: inline-block;
+  animation: resource-pop 0.36s var(--ease-spring);
+}
+
+@keyframes delta-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(0.95);
+  }
+}
+
+.animate-delta-float {
+  animation: delta-float 1.05s var(--ease-out-expo) forwards;
+}
+
+@keyframes danger-bar-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(224, 79, 95, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 10px 1px rgba(224, 79, 95, 0.72);
+  }
+}
+
+.animate-danger-bar {
+  animation: danger-bar-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes title-halo-breathe {
+  0%, 100% {
+    opacity: 0.32;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  50% {
+    opacity: 0.56;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+.animate-title-halo {
+  animation: title-halo-breathe 4.4s ease-in-out infinite;
+}
+
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 250, 224, 0.38) 50%,
+    transparent 75%
+  );
+  transform: translateX(-115%);
+  transition: transform 0.65s var(--ease-out-expo);
+  pointer-events: none;
+}
+
+.btn-sheen:hover::after {
+  transform: translateX(115%);
+}
+
 @keyframes tutorial-beacon {
   0%, 100% {
     box-shadow: 0 0 0 2px #fae6a8, 0 0 14px rgba(242, 207, 108, 0.45);
@@ -176,8 +799,206 @@
   }
 }
 
+@keyframes tutorial-step-pop {
+  0% {
+    opacity: 0.7;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .tutorial-highlight {
   animation: tutorial-beacon 1.6s ease-in-out infinite;
+}
+
+.animate-tutorial-step {
+  animation: tutorial-step-pop 0.28s var(--ease-out-expo) both;
+}
+
+/* =========================================================================
+   Infernal Limbo, Planar Orbits & Inter-Plane Travel Cinematic
+   ========================================================================= */
+
+@keyframes planar-orbit-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes planar-orbit-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.animate-planar-orbit-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: planar-orbit-cw 130s linear infinite;
+}
+
+.animate-planar-orbit-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: planar-orbit-ccw 96s linear infinite;
+}
+
+@keyframes limbo-mist-drift {
+  0%, 100% {
+    transform: translateX(-4%) scale(1.04);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translateX(4%) scale(1.08);
+    opacity: 0.62;
+  }
+}
+
+.animate-limbo-mist {
+  animation: limbo-mist-drift 18s ease-in-out infinite;
+}
+
+@keyframes rift-beacon-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(199, 166, 255, 0.5), 0 0 12px rgba(163, 116, 255, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(250, 230, 168, 0.72), 0 0 24px rgba(163, 116, 255, 0.78);
+    transform: scale(1.06);
+  }
+}
+
+.animate-rift-beacon {
+  animation: rift-beacon-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes portal-vortex-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.animate-portal-vortex {
+  animation: portal-vortex-spin 28s linear infinite;
+}
+
+@keyframes travel-overlay-fade {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-travel-overlay {
+  animation: travel-overlay-fade 1.32s var(--ease-ritual) forwards;
+}
+
+@keyframes travel-ring-descent {
+  0% {
+    opacity: 0;
+    transform: scale(0.18) rotate(-18deg);
+  }
+  26% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35) rotate(22deg);
+  }
+}
+
+@keyframes travel-ring-ascent {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(18deg);
+  }
+  26% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.22) rotate(-20deg);
+  }
+}
+
+.animate-travel-ring-descent {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: travel-ring-descent 1.05s var(--ease-out-expo) both;
+}
+
+.animate-travel-ring-ascent {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: travel-ring-ascent 1.05s var(--ease-out-expo) both;
+}
+
+@keyframes travel-streak-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-40vh) scaleY(0.4);
+  }
+  30% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(55vh) scaleY(1.35);
+  }
+}
+
+@keyframes travel-streak-up {
+  0% {
+    opacity: 0;
+    transform: translateY(50vh) scaleY(0.4);
+  }
+  30% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-45vh) scaleY(1.35);
+  }
+}
+
+.animate-travel-streak-down {
+  animation: travel-streak-down 0.95s var(--ease-out-expo) both;
+}
+
+.animate-travel-streak-up {
+  animation: travel-streak-up 0.95s var(--ease-out-expo) both;
+}
+
+@keyframes travel-card-emerge {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  76% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.03);
+  }
+}
+
+.animate-travel-card {
+  animation: travel-card-emerge 1.28s var(--ease-out-expo) both;
 }
 
 /* Custom thin occult scrollbar */
@@ -194,4 +1015,65 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #c59124;
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .animate-astrolabe-cw,
+  .animate-astrolabe-ccw,
+  .animate-critical-tremor,
+  .animate-title-halo,
+  .animate-danger-bar,
+  .animate-arena-shake-light,
+  .animate-arena-shake-heavy,
+  .animate-hit-shake,
+  .animate-awakened-breathe,
+  .animate-node-owner-pulse,
+  .animate-friction-ember,
+  .animate-pentacle-pulse,
+  .animate-crack-pulse,
+  .animate-gold-shimmer,
+  .animate-flux-stream,
+  .animate-planar-orbit-cw,
+  .animate-planar-orbit-ccw,
+  .animate-limbo-mist,
+  .animate-rift-beacon,
+  .animate-portal-vortex {
+    animation: none !important;
+  }
+
+  .animate-travel-overlay {
+    animation-duration: 0.26s !important;
+  }
+
+  .animate-travel-ring-descent,
+  .animate-travel-ring-ascent,
+  .animate-travel-streak-down,
+  .animate-travel-streak-up {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .animate-travel-card {
+    animation-duration: 0.26s !important;
+  }
+
+  .relic-card-tilt {
+    transform: none !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  }
+
+  .animate-screen-reveal,
+  .animate-card-cascade,
+  .animate-tab-panel,
+  .animate-modal-panel,
+  .animate-modal-panel-out {
+    animation-duration: 0.08s !important;
+    animation-delay: 0ms !important;
+  }
+
+  .animate-veil-sweep {
+    animation: none !important;
+    opacity: 0 !important;
+  }
 }
