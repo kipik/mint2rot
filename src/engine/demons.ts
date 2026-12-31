@@ -10,6 +10,36 @@ import type {
   WheelSlot,
 } from './types';
 
+export function formatCircleName(circle: number): string {
+  switch (circle) {
+    case 1:
+      return 'Premier Cercle';
+    case 2:
+      return 'Deuxième Cercle';
+    case 3:
+      return 'Troisième Cercle';
+    case 4:
+      return 'Quatrième Cercle';
+    default:
+      return `${circle}e Cercle`;
+  }
+}
+
+export function formatCircleShort(circle: number): string {
+  switch (circle) {
+    case 1:
+      return 'Ier Cercle';
+    case 2:
+      return 'IIe Cercle';
+    case 3:
+      return 'IIIe Cercle';
+    case 4:
+      return 'IVe Cercle';
+    default:
+      return `${circle}e Cercle`;
+  }
+}
+
 export const DEMONS: Record<DemonId, DemonProfile> = {
   greffier: {
     id: 'greffier',
@@ -55,7 +85,7 @@ export const DEMONS: Record<DemonId, DemonProfile> = {
     maxCohesion: 15,
     transgressionName: 'Résonance Cristalline',
     transgressionSummary:
-      'Chaque tour, un sommet extérieur télégraphié vibre : une relique Scellée (> 50) y subit +6 Usure, mais une relique Éveillée (≤ 50 ou Or) y gagne +1 Flux.',
+      'Chaque tour, un sommet extérieur télégraphié vibre : une relique Scellée y subit une lourde usure, mais une relique Éveillée ou sublimée à l’Or Philosophal y gagne +1 Flux.',
     rewardEssence: 70,
     rewardGold: 38,
   },
@@ -91,7 +121,7 @@ export const DEMONS: Record<DemonId, DemonProfile> = {
     maxCohesion: 22,
     transgressionName: 'Décret d’Oubli',
     transgressionSummary:
-      'Chaque tour, un sommet extérieur télégraphié subit l’Oubli : la relique alliée active y subit -1 Flux et +4 usure (ignoré par Perce-Sceau / Transmutation).',
+      'Chaque tour, un sommet extérieur télégraphié subit l’Oubli : la relique alliée active y subit -1 Flux et une usure accrue (ignoré par Perce-Sceau / Transmutation).',
     rewardEssence: 130,
     rewardGold: 80,
   },
@@ -103,7 +133,7 @@ export const DEMONS: Record<DemonId, DemonProfile> = {
     maxCohesion: 24,
     transgressionName: 'Engrenage Céleste',
     transgressionSummary:
-      'Chaque tour, un sommet extérieur subit le Pendule (+1 Flux Horaire ennemi, -1 Antihoraire allié, +3 Usure). Tous les 3 tours, les reliques ennemies gagnent Relais +1 Horaire.',
+      'Chaque tour, un sommet extérieur subit le Pendule (+1 Flux Horaire ennemi, -1 Antihoraire allié et usure accrue). Tous les 3 tours, les reliques ennemies gagnent Relais +1 Horaire.',
     rewardEssence: 140,
     rewardGold: 85,
   },
@@ -623,7 +653,7 @@ export function buildTransgressionForTurn(
       const targetVertex = ((turn - 1) * 2) % 5;
       return {
         ...base,
-        description: `Sommet ${EXTERIOR_LABELS[targetVertex]} cristallisé : +6 Usure sur relique Scellée (> 50), ou +1 Flux sur relique Éveillée (≤ 50 / Or).`,
+        description: `Sommet ${EXTERIOR_LABELS[targetVertex]} cristallisé : lourde usure sur relique Scellée, ou +1 Flux sur relique Éveillée / Or Philosophal.`,
         brittleVertex: targetVertex,
       };
     }
@@ -656,7 +686,7 @@ export function buildTransgressionForTurn(
       const targetVertex = (turn - 1) % 5;
       return {
         ...base,
-        description: `Sommet ${EXTERIOR_LABELS[targetVertex]} frappé d’Oubli : -1 Flux et +4 usure sur la relique alliée active.`,
+        description: `Sommet ${EXTERIOR_LABELS[targetVertex]} frappé d’Oubli : -1 Flux et usure accrue sur la relique alliée active.`,
         oblivionVertex: targetVertex,
       };
     }
@@ -666,7 +696,7 @@ export function buildTransgressionForTurn(
       const surge = turn % 3 === 0;
       return {
         ...base,
-        description: `Pendule en ${EXTERIOR_LABELS[targetVertex]} (+1 Horaire ennemi, -1 Antihoraire allié, +3 Usure)${
+        description: `Pendule en ${EXTERIOR_LABELS[targetVertex]} (+1 Horaire ennemi, -1 Antihoraire allié, usure accrue)${
           surge
             ? ' · SURTENSION (Tour 3×) : Relais Horaire +1 sur toutes les reliques ennemies !'
             : ` · Surtension horaire au tour ${turn + (3 - (turn % 3))}.`

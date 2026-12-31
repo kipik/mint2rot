@@ -46,28 +46,28 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
             <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3">
               <div className="flex items-center gap-1.5 font-display font-bold text-gold-200">
                 <Sparkles className="h-3.5 w-3.5 text-gold-300" />
-                Roue Rituelle
+                Dominer le Pentacle
               </div>
               <p className="mt-1 text-parchment-300 leading-snug">
-                5 sommets extérieurs (<strong>E1–E5</strong>) alimentent 5 points intérieurs (<strong>I1–I5</strong>) pour briser la Cohésion ennemie.
+                Placez vos reliques autour du cercle sacré pour en conquérir le cœur et faire plier le démon qui vous fait face.
               </p>
             </div>
             <div className="rounded-xl border border-orange-500/35 bg-obsidian-950/80 p-3">
               <div className="flex items-center gap-1.5 font-display font-bold text-orange-200">
                 <Flame className="h-3.5 w-3.5 text-orange-400" />
-                Relique Abîmée
+                Plus Fort Fissuré
               </div>
               <p className="mt-1 text-parchment-300 leading-snug">
-                Une carte fissurée (<strong>≤ 50</strong>) s’Éveille et gagne en puissance. Sublimée à l’or (<strong>Kintsugi</strong>), elle cumule ses deux faces !
+                N’ayez pas peur d’abîmer vos talismans : plus une relique se fêle, plus sa magie s’éveille — jusqu’à l’explosion finale.
               </p>
             </div>
             <div className="rounded-xl border border-emerald-500/35 bg-obsidian-950/80 p-3">
               <div className="flex items-center gap-1.5 font-display font-bold text-emerald-200">
                 <Eye className="h-3.5 w-3.5 text-emerald-300" />
-                Zéro Hasard
+                Jouer à son Rythme
               </div>
               <p className="mt-1 text-parchment-300 leading-snug">
-                Toutes les actions ennemies sont télégraphiées et chaque survol affiche le <strong>résultat exact</strong> du tour.
+                Aucun coup de dés ici : le démon annonce ses intentions à l’avance et un simple survol vous montre ce qui va se passer.
               </p>
             </div>
           </div>
@@ -112,14 +112,11 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
             {step.explanation}
           </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-2 text-left text-xs sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-2 text-left text-xs sm:grid-cols-3">
             {[
-              'Roue & Affinités',
-              'Éveil & Scarification',
-              'Pentacle & Rupture',
-              'Reliquaire & Sanctuaire',
-              'Kintsugi Double État',
-              'Escouade & Sceaux',
+              'Dominer le cœur du Pentacle',
+              'Éveiller la magie par les fissures',
+              'Soigner et sublimer au Sanctum',
             ].map((item) => (
               <div
                 key={item}

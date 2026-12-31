@@ -867,7 +867,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
       if (brittleVertex === v && !isAwakenedFaceActive(relic)) {
         rawWear += 6;
         reasons.push({
-          label: 'Résonance Cristalline (Mint)',
+          label: 'Résonance Cristalline (Scellée)',
           delta: -6,
         });
       }
@@ -1318,7 +1318,7 @@ export function simulateTurn(duel: DuelState): TurnPreview {
         phase: 'rupture',
         keyword: 'elan',
         label: formatAbilityLabel(rupture),
-        detail: `Rupture : +${val} PA au prochain tour & Grimoire prêt`,
+        detail: `Rupture : +${val} ${val > 1 ? 'Rites' : 'Rite'} au prochain tour & Reliquaire prêt`,
       });
     } else if (rupture.keyword === 'recolte') {
       const val = rupture.value ?? 25;

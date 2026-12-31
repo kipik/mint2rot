@@ -19,6 +19,10 @@ import {
 } from './duel';
 import { evaluateResonance } from './elements';
 import {
+  formatAbilityMicroSummary,
+  getOrderedKeywords,
+} from './keywords';
+import {
   INTER_CIRCLE_EVENT_POOLS,
   applyInterCircleChoice,
   getInterCircleEvent,
@@ -1475,5 +1479,18 @@ describe('Mint to Rot — Deterministic Core Engine', () => {
     vetLegacy.expeditionsCompleted = 1;
     const migratedVet = migrateCampaignState(vetLegacy);
     expect(migratedVet.tutorialCompleted).toBe(true);
+  });
+
+  it('provides plain-language micro-summaries and hints for all 16 ability keywords', () => {
+    const keywords = getOrderedKeywords();
+    expect(keywords.length).toBe(16);
+    for (const kw of keywords) {
+      expect(kw.plainHint.length).toBeGreaterThan(5);
+      const summary = formatAbilityMicroSummary(
+        { keyword: kw.id, value: 2 },
+        kw.category === 'rupture' ? 'rupture' : 'mint'
+      );
+      expect(summary.length).toBeGreaterThan(4);
+    }
   });
 });

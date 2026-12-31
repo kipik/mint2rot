@@ -15,6 +15,22 @@ export function getIntegrityState(integrity: number): IntegrityState {
   return 'stable';
 }
 
+export const INTEGRITY_STATE_LABELS: Record<IntegrityState, string> = {
+  stable: 'Scellée',
+  fragilise: 'Fragilisée',
+  fissure: 'Éveillée',
+  critique: 'Critique',
+  rupture: 'Brisée',
+};
+
+export function formatIntegrityState(
+  integrity: number,
+  broken: boolean = false
+): string {
+  if (broken) return 'Brisée';
+  return INTEGRITY_STATE_LABELS[getIntegrityState(integrity)];
+}
+
 export function isAwakenedIntegrity(integrity: number): boolean {
   return integrity > 0 && integrity <= 50;
 }

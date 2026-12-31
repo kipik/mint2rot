@@ -158,9 +158,9 @@ export function getTutorialStep(
         stepNumber: 1,
         totalSteps: TOTAL_TUTORIAL_STEPS,
         phaseLabel: 'Duel · Initiation',
-        title: 'Bienvenue sur la Roue Rituelle',
+        title: 'Bienvenue devant le Grand Pentacle',
         explanation:
-          'Dans Mint to Rot, chaque duel est 100 % déterministe (zéro hasard caché). Vous allez apprendre pas à pas le contrôle des territoires, l’Éveil des reliques fissurées, la Rupture tactique et la Sublimation Kintsugi à l’Atelier.',
+          'Vous incarnez un démonologiste dont les reliques ont un secret : tant qu’elles sont intactes, leur vraie magie sommeille sous la cire. C’est en s’usant et en se fissurant au combat qu’elles révèlent toute leur puissance… au risque de se briser entre vos mains. Jouons ensemble ce premier duel pour découvrir le jeu en douceur.',
         instruction: 'Cliquez sur « Commencer le Premier Tour Guidé ».',
         highlightTarget: 'modal:intro',
       };
@@ -173,11 +173,11 @@ export function getTutorialStep(
             id: 't1-select-brasier',
             stepNumber: 2,
             totalSteps: TOTAL_TUTORIAL_STEPS,
-            phaseLabel: 'Tour 1 · Déploiement',
-            title: 'Le Grimoire & les Points d’Action',
+            phaseLabel: 'Tour 1 · Premiers pas',
+            title: 'Choisir une Relique dans le Reliquaire',
             explanation:
-              'Vous disposez de 3 PA par tour. Chaque carte du Grimoire projette un flux Antihoraire (◄) et Horaire (►) vers deux points intérieurs.',
-            instruction: 'Cliquez sur « Brasier Scellé » (Feu) dans le Grimoire en bas.',
+              'À chaque tour, vous disposez de 3 Rites pour placer ou manier vos reliques autour du Pentacle. Commençons par prendre un talisman de Feu.',
+            instruction: 'Cliquez sur « Brasier Scellé » (Feu) dans le Reliquaire en bas.',
             highlightTarget: 'grimoire:relic-brasier-scelle-1',
           };
         }
@@ -185,11 +185,11 @@ export function getTutorialStep(
           id: 't1-deploy-e1',
           stepNumber: 2,
           totalSteps: TOTAL_TUTORIAL_STEPS,
-          phaseLabel: 'Tour 1 · Affinités',
-          title: 'Affinité Élémentaire & Aperçu',
+          phaseLabel: 'Tour 1 · Placement',
+          title: 'Poser une Relique sur le Pentacle',
           explanation:
-            'Le sommet E1 alimente I1 (Feu) et I2 (Air), tous deux alliés du Feu : +1 Flux sur les deux liens et -2 Usure sur l’affinité exacte (I1). Survolez E1 pour voir le résultat exact avant de cliquer.',
-          instruction: 'Cliquez sur le sommet libre E1 (en haut de la Roue) pour poser Brasier Scellé (1 PA).',
+            'Chaque relique rayonne vers les deux foyers situés devant elle. En haut, le Feu et l’Air s’accordent naturellement avec votre Brasier : survolez la pointe E1 pour voir l’aperçu s’illuminer avant même de jouer.',
+          instruction: 'Cliquez sur la pointe libre E1 (en haut du Pentacle) pour poser Brasier Scellé.',
           highlightTarget: 'vertex:0',
         };
       }
@@ -200,11 +200,11 @@ export function getTutorialStep(
             id: 't1-select-fiole',
             stepNumber: 3,
             totalSteps: TOTAL_TUTORIAL_STEPS,
-            phaseLabel: 'Tour 1 · Contre',
-            title: 'Anticiper l’Intention Démoniaque',
+            phaseLabel: 'Tour 1 · Riposte',
+            title: 'Répondre au Démon',
             explanation:
-              'Le Greffier a posé « Plume de Plomb » sur E2 pour menacer I3 (Eau). Vos actions sont annoncées face à une menace 100 % visible.',
-            instruction: 'Cliquez sur « Fiole Stygienne » (Eau) dans le Grimoire.',
+              'Rien n’est caché : le démon a déjà placé une relique sur la droite du Pentacle pour étendre son emprise. Allons lui barrer la route avec une relique d’Eau.',
+            instruction: 'Cliquez sur « Fiole Stygienne » (Eau) dans le Reliquaire.',
             highlightTarget: 'grimoire:relic-fiole-stygienne-1',
           };
         }
@@ -212,11 +212,11 @@ export function getTutorialStep(
           id: 't1-deploy-e2',
           stepNumber: 3,
           totalSteps: TOTAL_TUTORIAL_STEPS,
-          phaseLabel: 'Tour 1 · Friction',
-          title: 'Friction Face-à-Face, Égide & Purge',
+          phaseLabel: 'Tour 1 · Face-à-face',
+          title: 'Croiser le Fer & Protéger ses Voisins',
           explanation:
-            'Partager le sommet E2 inflige +10 Usure de Friction et l’Encre Corrosive (+1 Souillure), mais Égide 3 (Brasier adjacent) réduit l’usure et Purge 1 (Fiole) dissipe la Souillure. Vous capturez I2 et bloquez I3.',
-          instruction: 'Cliquez sur le sommet E2 (à droite) pour poser Fiole Stygienne (1 PA).',
+            'Se placer juste en face d’une relique ennemie crée un choc direct qui use la vôtre plus vite — mais votre Brasier juste à côté veille sur elle et amortit le coup !',
+          instruction: 'Cliquez sur la pointe E2 (à droite) pour poser Fiole Stygienne face à l’ennemi.',
           highlightTarget: 'vertex:1',
         };
       }
@@ -225,10 +225,10 @@ export function getTutorialStep(
         id: 't1-resolve',
         stepNumber: 4,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Tour 1 · Résolution',
-        title: 'Lire la Prévision Exacte',
+        phaseLabel: 'Tour 1 · Fin de tour',
+        title: 'Observer avant de Valider',
         explanation:
-          'Consultez les onglets Résumé et Usure à droite : vous contrôlez 2 territoires (I1 et I2), infligez -2 Cohésion au Greffier et ne subissez aucun dégât.',
+          'Un coup d’œil au résumé à droite vous confirme l’issue du tour : vous prenez l’avantage sur deux foyers du Pentacle et blessez le démon sans subir la moindre égratignure.',
         instruction: 'Cliquez sur « Résoudre le Tour 1 ».',
         highlightTarget: 'cta:resolve',
       };
@@ -242,11 +242,11 @@ export function getTutorialStep(
             id: 't2-select-e2',
             stepNumber: 5,
             totalSteps: TOTAL_TUTORIAL_STEPS,
-            phaseLabel: 'Tour 2 · L’Éveil',
-            title: 'Le Paradoxe de la Relique Abîmée',
+            phaseLabel: 'Tour 2 · Le Secret des Reliques',
+            title: 'Réveiller la Magie sous la Cire',
             explanation:
-              'Une relique neuve (Mint, > 50 Intégrité) garde son plein potentiel scellé. En descendant à 50 ou moins, elle libère son Éveil !',
-            instruction: 'Cliquez sur « Fiole Stygienne » posée en E2 sur la Roue.',
+              'Voici le cœur du jeu : tant qu’une relique est trop intacte, son vrai pouvoir reste endormi. Sélectionnons Fiole Stygienne sur le Pentacle pour fendre son sceau.',
+            instruction: 'Cliquez sur « Fiole Stygienne » posée en E2 (à droite du Pentacle).',
             highlightTarget: 'vertex:1',
           };
         }
@@ -254,11 +254,12 @@ export function getTutorialStep(
           id: 't2-scarify-e2',
           stepNumber: 5,
           totalSteps: TOTAL_TUTORIAL_STEPS,
-          phaseLabel: 'Tour 2 · Scarification',
-          title: 'Forcer l’Éveil à 50 Intégrité',
+          phaseLabel: 'Tour 2 · L’Éveil',
+          title: 'Fissurer pour Devenir plus Fort',
           explanation:
-            'Scarifier abaisse immédiatement une relique saine à 50/100 (1 PA). Fiole Stygienne gagne +1 Flux Antihoraire et un Relais intérieur (R+1) qui pousse ses voisins.',
-          instruction: 'Cliquez sur « Scarif. » dans le panneau d’action en haut à droite.',
+            'En entaillant volontairement la relique jusqu’à la moitié de sa solidité, vous provoquez son Éveil : sa puissance grimpe aussitôt et son onde se propage même au foyer voisin !',
+          instruction:
+            'Cliquez sur « Scarifier (Éveil) » dans le panneau en haut à droite.',
           highlightTarget: 'action:scarify',
         };
       }
@@ -269,11 +270,11 @@ export function getTutorialStep(
             id: 't2-select-basalte',
             stepNumber: 6,
             totalSteps: TOTAL_TUTORIAL_STEPS,
-            phaseLabel: 'Tour 2 · Pentacle',
-            title: 'Viser la Résonance du Pentacle',
+            phaseLabel: 'Tour 2 · Emprise',
+            title: 'Embraser le Pentacle',
             explanation:
-              'Dominer 3 points intérieurs ou plus déclenche la Résonance du Pentacle : +2 dégâts bonus grâce au Sceau du Pentacle équipé !',
-            instruction: 'Cliquez sur « Sceau de Basalte » (Terre) dans le Grimoire.',
+              'Dès que vous dominez au moins trois foyers en même temps, l’étoile au centre du Pentacle s’illumine et inflige des dégâts supplémentaires au démon. Prenons une relique de Terre.',
+            instruction: 'Cliquez sur « Sceau de Basalte » (Terre) dans le Reliquaire.',
             highlightTarget: 'grimoire:relic-sceau-basalte-1',
           };
         }
@@ -282,10 +283,10 @@ export function getTutorialStep(
           stepNumber: 6,
           totalSteps: TOTAL_TUTORIAL_STEPS,
           phaseLabel: 'Tour 2 · Conquête',
-          title: 'Affinité Tellurique sur I4',
+          title: 'Prendre un Troisième Foyer',
           explanation:
-            'E3 relie I3 (Eau, allié Terre) et I4 (Terre, affinité exacte). Grâce à Sceau de Basalte et au Relais de Fiole, vous prenez 3 territoires simultanément.',
-          instruction: 'Cliquez sur le sommet E3 (en bas à droite) pour poser Sceau de Basalte (1 PA).',
+            'Posez-la en bas à droite : soutenue par l’onde de votre Fiole fraîchement éveillée, elle fait basculer un troisième foyer de votre côté.',
+          instruction: 'Cliquez sur la pointe E3 (en bas à droite) pour poser Sceau de Basalte.',
           highlightTarget: 'vertex:2',
         };
       }
@@ -294,10 +295,10 @@ export function getTutorialStep(
         id: 't2-resolve',
         stepNumber: 7,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Tour 2 · Résolution',
-        title: 'Résonance du Pentacle Active !',
+        phaseLabel: 'Tour 2 · Fin de tour',
+        title: 'L’Étoile du Pentacle s’Illumine !',
         explanation:
-          '3 territoires dominés (I1, I2, I4) + bonus Pentacle (+2) = -5 Cohésion pour le Greffier ! Son Registre de Suie en I5 vous inflige 1 dégât.',
+          'Trois foyers sont désormais sous votre contrôle : le Pentacle central s’embrase et retire d’un coup une grande partie des forces du démon !',
         instruction: 'Cliquez sur « Résoudre le Tour 2 ».',
         highlightTarget: 'cta:resolve',
       };
@@ -312,11 +313,11 @@ export function getTutorialStep(
           id: 't3-select-e1',
           stepNumber: 8,
           totalSteps: TOTAL_TUTORIAL_STEPS,
-          phaseLabel: 'Tour 3 · Rupture',
-          title: 'Préparer le Sacrifice Tactique',
+          phaseLabel: 'Tour 3 · Coup d’éclat',
+          title: 'Oser Briser une Relique',
           explanation:
-            'Le Greffier n’a plus que 3/10 de Cohésion ! Brasier Scellé possède un effet de Rupture dévastateur : Martyre 2 (+2 dégâts directs en se brisant) et laissera 1 Fragment pour l’Atelier.',
-          instruction: 'Cliquez sur « Brasier Scellé » posé en E1 (en haut de la Roue).',
+            'Le démon est au bord de la défaite ! Lorsqu’une relique finit par se briser, elle déclenche un ultime pouvoir explosif — et laisse un Fragment qui permettra de la rebâtir.',
+          instruction: 'Cliquez sur « Brasier Scellé » posé tout en haut du Pentacle (E1).',
           highlightTarget: 'vertex:0',
         };
       }
@@ -325,10 +326,11 @@ export function getTutorialStep(
         stepNumber: 8,
         totalSteps: TOTAL_TUTORIAL_STEPS,
         phaseLabel: 'Tour 3 · Éveil',
-        title: 'Fissurer avant l’Ultime',
+        title: 'Fendre la Cire du Brasier',
         explanation:
-          'Abaissez d’abord Brasier Scellé à 50 Intégrité pour le faire passer en état Fissuré (Éveil).',
-        instruction: 'Cliquez sur « Scarif. » (1 PA) pour éveiller Brasier Scellé.',
+          'Commençons par fissurer le sceau du Brasier pour réveiller la flamme qu’il renferme.',
+        instruction:
+          'Cliquez sur « Scarifier (Éveil) » pour éveiller Brasier Scellé.',
         highlightTarget: 'action:scarify',
       };
     }
@@ -339,11 +341,11 @@ export function getTutorialStep(
           id: 't3-reselect-e1',
           stepNumber: 9,
           totalSteps: TOTAL_TUTORIAL_STEPS,
-          phaseLabel: 'Tour 3 · Ultime',
-          title: 'Re-sélectionner Brasier Scellé',
+          phaseLabel: 'Tour 3 · Sacrifice',
+          title: 'Re-sélectionner le Brasier Éveillé',
           explanation:
-            'Maintenant que Brasier Scellé est Éveillé (≤ 50), une seconde scarification active son Ultime Canalisation.',
-          instruction: 'Cliquez sur « Brasier Scellé » en E1.',
+            'Maintenant que le Brasier est fissuré, nous pouvons le pousser dans ses derniers retranchements pour achever le démon.',
+          instruction: 'Cliquez à nouveau sur « Brasier Scellé » en haut du Pentacle (E1).',
           highlightTarget: 'vertex:0',
         };
       }
@@ -351,11 +353,12 @@ export function getTutorialStep(
         id: 't3-scarify-ultime',
         stepNumber: 9,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Tour 3 · Ultime',
-        title: 'Ultime Canalisation & Rupture',
+        phaseLabel: 'Tour 3 · Sacrifice',
+        title: 'Déchaîner l’Explosion Finale',
         explanation:
-          'Sacrifier une relique déjà éveillée accorde +3 Flux sur ses deux liens puis la brise à la résolution : vous déclenchez Martyre 2 et récoltez 1 Fragment.',
-        instruction: 'Cliquez sur « Ultime » (1 PA) dans le panneau d’action.',
+          'Pousser une relique déjà fissurée libère une vague d’énergie massive pour ce tour, avant de la faire éclater contre le démon !',
+        instruction:
+          'Cliquez sur « Ultime (Sacrifice) » dans le panneau d’action.',
         highlightTarget: 'action:scarify',
       };
     }
@@ -365,9 +368,9 @@ export function getTutorialStep(
       stepNumber: 10,
       totalSteps: TOTAL_TUTORIAL_STEPS,
       phaseLabel: 'Tour 3 · Victoire',
-      title: 'Porter le Coup Final',
+      title: 'Porter le Coup de Grâce',
       explanation:
-        'La prévision confirme la victoire sur le Greffier Cendré ! Notez que l’usure, la fissure de Fiole Stygienne et le bris de Brasier Scellé vous suivront jusqu’à l’Atelier.',
+        'La victoire est assurée ! Vos reliques gardent l’histoire de chaque combat : fissures et brisures vous suivront jusqu’à votre Sanctum.',
       instruction: 'Cliquez sur « Porter le Coup Final (Victoire) ».',
       highlightTarget: 'cta:resolve',
     };
@@ -382,11 +385,11 @@ export function getTutorialStep(
         id: 'ext-draft',
         stepNumber: 11,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Mission · Butin',
-        title: 'Reliquaire Conquis (1 parmi 3)',
+        phaseLabel: 'Expédition · Récompense',
+        title: 'S’emparer d’une Nouvelle Relique',
         explanation:
-          'Chaque Cercle vaincu offre un choix déterministe d’une nouvelle relique parmi 3 (ou un Tribut d’Orfèvre en Essence et Poudre d’Or). Ce butin reste non sécurisé tant que vous n’êtes pas rentré à l’Atelier.',
-        instruction: 'Choisissez l’une des 3 reliques (ou le Tribut d’Orfèvre).',
+          'Chaque démon vaincu abandonne un coffret de reliques. Choisissez celle qui rejoindra votre collection — ou convertissez-la en ressources si vous préférez.',
+        instruction: 'Choisissez l’une des 3 reliques proposées (ou le Tribut Alchimique).',
         highlightTarget: 'draft:any',
       };
     }
@@ -396,11 +399,11 @@ export function getTutorialStep(
         id: 'ext-sanctuary',
         stepNumber: 12,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Mission · Sanctuaire',
-        title: 'Sanctuaire de Passage',
+        phaseLabel: 'Expédition · Halte',
+        title: 'Une Rencontre entre Deux Cercles',
         explanation:
-          'Entre deux Cercles, un Sanctuaire propose un pacte unique (il existe 9 sanctuaires différents selon votre route).',
-        instruction: 'Choisissez l’un des 3 pactes sur « L’Autel du Soufre ».',
+          'Sur votre route, des lieux occultes vous offrent un répit : de quoi reprendre des forces, protéger une relique fragile ou amasser un peu plus d’or.',
+        instruction: 'Choisissez l’une des 3 faveurs sur « L’Autel du Soufre ».',
         highlightTarget: 'sanctuary:any',
       };
     }
@@ -409,17 +412,17 @@ export function getTutorialStep(
       id: 'ext-extract',
       stepNumber: 13,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Mission · Extraction',
-      title: 'Le Dilemme : Extraire ou Descendre',
+      phaseLabel: 'Expédition · Le Choix',
+      title: 'Remonter ou Plonger plus Bas ?',
       explanation:
-        'Une expédition complète traverse 4 Cercles. Descendre rapporte plus, mais une défaite fait perdre toute l’Essence et la Poudre d’Or non sécurisées (seuls les Fragments reviennent). Pour cette initiation, sécurisons nos gains !',
+        'C’est la grande tension de chaque descente : continuer vers les Cercles suivants rapporte bien plus, mais une défaite vous ferait perdre le butin en cours. Pour cette première fois, mettons nos gains à l’abri !',
       instruction: 'Cliquez sur « S’extraire & Sécuriser le Butin ».',
       highlightTarget: 'cta:extract',
     };
   }
 
   // -------------------------------------------------------------------------
-  // Phase 3: Workshop Goldsmithing & Squad Preparation (Steps 14..18)
+  // Phase 3: Sanctum Alchemy & Squad Preparation (Steps 14..18)
   // -------------------------------------------------------------------------
   const fiole = campaign.collection[TUTORIAL_RELIC_FIOLE];
   const brasier = campaign.collection[TUTORIAL_RELIC_BRASIER];
@@ -430,11 +433,11 @@ export function getTutorialStep(
         id: 'ws-select-fiole',
         stepNumber: 14,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Atelier · Kintsugi',
-        title: 'Soigner et Sublimer les Cicatrices',
+        phaseLabel: 'Sanctum · Alchimie',
+        title: 'Prendre Soin de ses Reliques',
         explanation:
-          'À l’Atelier, vos reliques conservent leurs dégâts. Vos ressources (Essence, Poudre d’Or, Fragments) servent à les purifier, gainer, réparer ou sublimer à l’or.',
-        instruction: 'Cliquez sur « Fiole Stygienne » (fissurée) sur l’étagère de gauche.',
+          'De retour au calme dans votre Sanctum, vous pouvez réparer, protéger ou transformer vos talismans marqués par le combat. Posons d’abord la Fiole fissurée sur l’Athanor.',
+        instruction: 'Cliquez sur « Fiole Stygienne » (fissurée) dans votre réserve à gauche.',
         highlightTarget: 'shelf:relic-fiole-stygienne-1',
       };
     }
@@ -442,11 +445,11 @@ export function getTutorialStep(
       id: 'ws-gild-fiole',
       stepNumber: 14,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Atelier · Kintsugi',
-      title: 'Sublimation Kintsugi (Double État)',
+      phaseLabel: 'Sanctum · Or Philosophal',
+      title: 'Sublimer les Fissures avec l’Or',
       explanation:
-        'Fiole Stygienne est à ≤ 50 Intégrité : couler 30 Poudre d’Or dans ses fissures la restaure à 85/85, ajoute +1 Flux permanent et active ses capacités Mint ET Éveil en même temps !',
-      instruction: 'Cliquez sur « Sublimer (Kintsugi) » sur l’établi.',
+        'Plutôt que d’effacer ses fissures, coulons-y de l’Or Philosophal : la relique retrouve sa solidité tout en gardant sa magie éveillée en permanence !',
+      instruction: 'Cliquez sur « Sublimer à l’Or Philosophal » à droite.',
       highlightTarget: 'bench:gild',
     };
   }
@@ -457,11 +460,11 @@ export function getTutorialStep(
         id: 'ws-select-brasier',
         stepNumber: 15,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Atelier · Reconstruction',
-        title: 'Une Relique Brisée quitte l’Escouade',
+        phaseLabel: 'Sanctum · Renaissance',
+        title: 'Retrouver une Relique Brisée',
         explanation:
-          'Brasier Scellé s’est brisé pour remporter la victoire : il a été retiré de l’escouade active et a laissé 1 Fragment.',
-        instruction: 'Cliquez sur « Brasier Scellé » (grisée / Brisée) sur l’étagère.',
+          'Rien n’est jamais perdu pour de bon : en se sacrifiant, le Brasier vous a laissé un Fragment. Sélectionnez-le dans votre réserve.',
+        instruction: 'Cliquez sur « Brasier Scellé » (grisée / Brisée) à gauche.',
         highlightTarget: 'shelf:relic-brasier-scelle-1',
       };
     }
@@ -469,11 +472,11 @@ export function getTutorialStep(
       id: 'ws-reconstruct-brasier',
       stepNumber: 15,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Atelier · Reconstruction',
-      title: 'Reconstruire avec les Fragments',
+      phaseLabel: 'Sanctum · Renaissance',
+      title: 'Rebâtir à partir des Éclats',
       explanation:
-        'Réparer coûte 35 Essence et 1 Fragment. La relique revient intacte (avec une cicatrice permanente : -10 Intégrité maximale).',
-      instruction: 'Cliquez sur « Réparer » dans Entretien & Protection.',
+        'Grâce à ce Fragment et un peu d’Essence, vous pouvez recomposer la relique. Elle gardera la marque de cette épreuve, mais sera prête à repartir.',
+      instruction: 'Cliquez sur « Réparer » à droite.',
       highlightTarget: 'bench:reconstruct',
     };
   }
@@ -484,11 +487,11 @@ export function getTutorialStep(
         id: 'ws-select-brasier',
         stepNumber: 16,
         totalSteps: TOTAL_TUTORIAL_STEPS,
-        phaseLabel: 'Atelier · Protection',
-        title: 'Protéger avant la Prochaine Descente',
+        phaseLabel: 'Sanctum · Protection',
+        title: 'Préparer la Prochaine Descente',
         explanation:
-          'Sélectionnez Brasier Scellé pour lui appliquer une Gaine protectrice.',
-        instruction: 'Cliquez sur « Brasier Scellé » sur l’étagère.',
+          'Sélectionnez Brasier Scellé pour lui offrir une protection avant de repartir.',
+        instruction: 'Cliquez sur « Brasier Scellé » dans la réserve.',
         highlightTarget: 'shelf:relic-brasier-scelle-1',
       };
     }
@@ -496,10 +499,10 @@ export function getTutorialStep(
       id: 'ws-sleeve-brasier',
       stepNumber: 16,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Atelier · Protection',
-      title: 'Gaine de Cire & Purification',
+      phaseLabel: 'Sanctum · Protection',
+      title: 'Poser un Bouclier Protecteur',
       explanation:
-        'Purifier soigne +25 Intégrité et retire la Souillure. Gainer (25 Essence) ajoute un bouclier de 15 pts qui absorbe la première usure subie en duel.',
+        'Entourer une relique d’une Gaine lui offre un bouclier qui encaissera les premiers chocs du prochain duel à sa place.',
       instruction: 'Cliquez sur « Gainer » pour protéger Brasier Scellé.',
       highlightTarget: 'bench:sleeve',
     };
@@ -510,11 +513,11 @@ export function getTutorialStep(
       id: 'ws-open-binder',
       stepNumber: 17,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Atelier · Préparation',
-      title: 'Présages, Sceaux, Pactes & Classeur',
+      phaseLabel: 'Sanctum · Escouade',
+      title: 'Rassembler votre Escouade',
       explanation:
-        'En haut de l’Atelier, vous pouvez lire le Présage des 4 Cercles, équiper un Sceau du Démonologiste (vous en avez déjà débloqué via les Hauts Faits !) et choisir un Pacte d’Ascension. Votre escouade est à 5/6 : allons la compléter.',
-      instruction: 'Cliquez sur « Classeur & Sceaux (5/6) » en haut à droite.',
+        'Comme le Brasier s’était brisé, il a quitté votre escouade active (5/6). Ouvrons les Archives pour compléter votre équipe avant la prochaine expédition.',
+      instruction: 'Cliquez sur « Archives & Sceaux (5/6) » en haut à droite.',
       highlightTarget: 'nav:binder',
     };
   }
@@ -528,11 +531,11 @@ export function getTutorialStep(
       id: 'binder-add-relic',
       stepNumber: 18,
       totalSteps: TOTAL_TUTORIAL_STEPS,
-      phaseLabel: 'Classeur · Escouade',
-      title: 'Recomposer votre Escouade (6/6)',
+      phaseLabel: 'Archives · Escouade',
+      title: 'Compléter l’Équipe (6/6)',
       explanation:
-        'Une expédition demande entre 4 et 6 reliques intactes. Pensez aussi à explorer les onglets « Bestiaire » (8 gardiens) et « Sceaux & Hauts Faits ».',
-      instruction: 'Cliquez sur « Ajouter » sur Brasier Scellé (ou votre nouvelle relique) pour atteindre 6/6.',
+        'Vous pouvez emporter jusqu’à 6 reliques intactes en expédition — pourquoi ne pas essayer celle que vous venez de remporter ?',
+      instruction: 'Cliquez sur « Ajouter » sous Brasier Scellé (ou votre nouvelle relique).',
       highlightTarget: 'binder:squad',
     };
   }
@@ -542,9 +545,9 @@ export function getTutorialStep(
     stepNumber: 18,
     totalSteps: TOTAL_TUTORIAL_STEPS,
     phaseLabel: 'Initiation Accomplie',
-    title: 'Vous êtes prêt pour les Quatre Cercles !',
+    title: 'Les Cercles Vous Attendent',
     explanation:
-      'Vous maîtrisez désormais la Roue Rituelle, les Affinités, l’Éveil, la Résonance du Pentacle, la Rupture, le Reliquaire Conquis, les Sanctuaires, le Kintsugi Double État, la Reconstruction et la gestion d’Escouade.',
+      'Votre escouade est au complet ! Vous avez désormais toutes les clés en main : à vous de sentir quand préserver vos reliques, quand éveiller leurs fissures… et quand oser descendre plus profond.',
     instruction: 'Cliquez sur « Terminer l’Initiation & Jouer Librement ».',
     highlightTarget: 'modal:complete',
   };

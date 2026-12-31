@@ -1,6 +1,7 @@
 import {
   applyDeterministicEnemyTurnSetup,
   createBaseTransgression,
+  formatCircleName,
   getDemonByCircle,
 } from './demons';
 import { clampPactLevel, scaleDemonCohesionForPact } from './pacts';
@@ -388,7 +389,7 @@ export function scarifyRelic(duel: DuelState, vertexId: number): DuelState {
       id: `scar-t${duel.turn}-${updatedRelic.instanceId}`,
       label: 'Scarification d’Éveil',
       detail: `Entaille rituelle en ${EXTERIOR_LABELS[vertexId]} pour briser le sceau.`,
-      turnOrContext: `Cercle ${duel.circle} · Tour ${duel.turn}`,
+      turnOrContext: `${formatCircleName(duel.circle)} · Tour ${duel.turn}`,
       kind: 'scarification',
     });
   } else {
@@ -397,7 +398,7 @@ export function scarifyRelic(duel: DuelState, vertexId: number): DuelState {
       id: `ult-t${duel.turn}-${updatedRelic.instanceId}`,
       label: 'Ultime Canalisation',
       detail: `Surcharge finale en ${EXTERIOR_LABELS[vertexId]} (+3 Flux bilatéral).`,
-      turnOrContext: `Cercle ${duel.circle} · Tour ${duel.turn}`,
+      turnOrContext: `${formatCircleName(duel.circle)} · Tour ${duel.turn}`,
       kind: 'scarification',
     });
   }
@@ -463,7 +464,7 @@ export function resolveTurn(duel: DuelState): DuelState {
         id: `awakening-c${duel.circle}-t${duel.turn}-${relic.instanceId}`,
         label: 'Éveil au Combat',
         detail: `Sceau fissuré face à ${duel.demon.name}.`,
-        turnOrContext: `Cercle ${duel.circle} · Tour ${duel.turn}`,
+        turnOrContext: `${formatCircleName(duel.circle)} · Tour ${duel.turn}`,
         kind: 'awakening',
       });
       turnSummaryParts.push(`${relic.name} s’Éveille`);
@@ -477,7 +478,7 @@ export function resolveTurn(duel: DuelState): DuelState {
         id: `rupture-c${duel.circle}-t${duel.turn}-${relic.instanceId}`,
         label: 'Rupture Fatale',
         detail: `Brisée au tour ${duel.turn} face à ${duel.demon.name}.`,
-        turnOrContext: `Cercle ${duel.circle} · Tour ${duel.turn}`,
+        turnOrContext: `${formatCircleName(duel.circle)} · Tour ${duel.turn}`,
         kind: 'fracture',
       });
       turnSummaryParts.push(`${relic.name} se Brise`);

@@ -40,10 +40,10 @@ export const DEMONOLOGIST_SEALS: Record<
   },
   'sceau-orfevre': {
     id: 'sceau-orfevre',
-    name: 'Sceau de l’Orfèvre',
-    epithet: 'Cire Protectrice',
+    name: 'Sceau de l’Alchimiste',
+    epithet: 'Cire Hermétique',
     summary:
-      'Au début de chaque duel, toutes vos reliques intactes reçoivent gratuitement +5 Gaine protectrice.',
+      'Au début de chaque duel, toutes vos reliques intactes reçoivent gratuitement une légère Gaine protectrice.',
     unlockRequirement: 'Débloqué dès l’initiation.',
     starter: true,
     accentClass: 'border-sky-500/50 bg-sky-950/50 text-sky-200',
@@ -53,7 +53,7 @@ export const DEMONOLOGIST_SEALS: Record<
     name: 'Sceau de Cendre Ardente',
     epithet: 'Entaille Gratuite',
     summary:
-      'La 1re Scarification de chaque duel coûte 0 PA, et vos reliques Éveillées (≤ 50) subissent -2 Usure par tour actif.',
+      'La 1re Scarification de chaque duel coûte 0 Rite, et vos reliques Éveillées s’usent moins vite en combat.',
     unlockRequirement: 'Haut Fait : Premier Fendillement (Éveiller une relique).',
     starter: false,
     linkedAchievementId: 'premier-eveil',
@@ -61,11 +61,11 @@ export const DEMONOLOGIST_SEALS: Record<
   },
   'sceau-kintsugi': {
     id: 'sceau-kintsugi',
-    name: 'Sceau d’Or Vivant',
-    epithet: 'Alliage Souple',
+    name: 'Sceau de Chrysopée',
+    epithet: 'Or Philosophal Souple',
     summary:
-      'Vos reliques Sublimées (Or Kintsugi) ignorent la pénalité d’usure rigide (+3) en Pression et en Friction.',
-    unlockRequirement: 'Haut Fait : Or dans les Plaies (Sublimer une relique).',
+      'Vos reliques sublimées à l’Or Philosophal ignorent la fragilité rigide en Pression et en Friction.',
+    unlockRequirement: 'Haut Fait : Chrysopée Accomplie (Sublimer une relique à l’Or Philosophal).',
     starter: false,
     linkedAchievementId: 'maitre-kintsugi',
     accentClass: 'border-amber-400/60 bg-amber-950/45 text-amber-200',
@@ -86,8 +86,8 @@ export const DEMONOLOGIST_SEALS: Record<
     name: 'Sceau de l’Archiviste',
     epithet: 'Ouverture Totale',
     summary:
-      'Au Tour 1 de chaque duel, gagnez +1 PA bonus (4 PA) et toutes vos reliques intactes sont prêtes immédiatement.',
-    unlockRequirement: 'Haut Fait : Dompteur du Néant (Triompher du Cercle 4).',
+      'Au Tour 1 de chaque duel, gagnez +1 Rite bonus (4 Rites) et toutes vos reliques intactes sont prêtes immédiatement.',
+    unlockRequirement: 'Haut Fait : Dompteur du Néant (Triompher du Quatrième Cercle).',
     starter: false,
     linkedAchievementId: 'conquerant-abime',
     accentClass: 'border-ether-400/60 bg-ether-900/45 text-ether-200',
@@ -111,7 +111,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'premier-eveil',
     title: 'Premier Fendillement',
-    description: 'Éveiller une relique (Intégrité ≤ 50 ou cicatrice d’éveil).',
+    description: 'Éveiller une relique en fissurant ou en entaillant son sceau.',
     rewardSealId: 'sceau-braise',
   },
   {
@@ -122,8 +122,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     id: 'maitre-kintsugi',
-    title: 'Or dans les Plaies',
-    description: 'Sublimer une relique fissurée avec l’Or Kintsugi à l’Atelier ou en Sanctuaire.',
+    title: 'Chrysopée Accomplie',
+    description: 'Sublimer une relique fissurée avec l’Or Philosophal au Sanctum ou en Sanctuaire.',
     rewardSealId: 'sceau-kintsugi',
   },
   {

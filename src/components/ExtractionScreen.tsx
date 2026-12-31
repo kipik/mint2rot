@@ -12,7 +12,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { DEMON_ART } from '../assets/artwork';
-import { getDemonByCircle, getExpeditionDemons } from '../engine/demons';
+import {
+  formatCircleName,
+  getDemonByCircle,
+  getExpeditionDemons,
+} from '../engine/demons';
 import { getInterCircleEvent } from '../engine/events';
 import {
   MAX_PACT_LEVEL,
@@ -116,7 +120,7 @@ export const ExtractionScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5 text-gold-300" /> Cercle {exp.currentCircle} Vaincu · Dilemme d’Extraction
+                <Sparkles className="w-3.5 h-3.5 text-gold-300" /> {formatCircleName(exp.currentCircle)} Vaincu · Dilemme d’Extraction
               </>
             )}
             {pactLevel > 0 && (
@@ -136,9 +140,9 @@ export const ExtractionScreen: React.FC = () => {
 
           <p className="mx-auto mt-2 max-w-2xl text-sm text-parchment-300">
             {isDefeat
-              ? 'Le butin non sécurisé de cette descente est perdu, mais les fragments de vos reliques brisées reviennent à votre établi.'
+              ? 'Le butin non sécurisé de cette descente est perdu, mais les fragments de vos reliques brisées remontent jusqu’à votre Athanor.'
               : isFinalVictory
-                ? 'Toutes les récompenses des Enfers sont prêtes à être scellées dans votre Atelier d’Orfèvrerie.'
+                ? 'Toutes les récompenses des Enfers sont prêtes à être scellées dans votre Sanctum.'
                 : 'Vos reliques portent déjà les fissures du combat — plus puissantes que jamais, mais proches de la rupture.'}
           </p>
 
@@ -230,7 +234,7 @@ export const ExtractionScreen: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-emerald-300">
-                  <Gift className="h-3.5 w-3.5" /> Reliquaire Conquis · Choix 1 parmi {draftTemplates.length}
+                  <Gift className="h-3.5 w-3.5" /> Trophée du Cercle · Choix 1 parmi {draftTemplates.length}
                 </span>
                 <h3 className="font-display text-base font-bold text-parchment-50">
                   Choisissez une Relique à ajouter au Butin
@@ -247,7 +251,7 @@ export const ExtractionScreen: React.FC = () => {
                 title="Renoncer à ces reliques pour recycler leurs sceaux en ressources"
               >
                 <Coins className="h-3.5 w-3.5 text-gold-300" />
-                <span>Tribut d’Orfèvre :</span>
+                <span>Tribut Alchimique :</span>
                 <ResourceAmount
                   kind="essence"
                   amount={tributeEssence}
@@ -284,9 +288,6 @@ export const ExtractionScreen: React.FC = () => {
                         }`}
                       >
                         {isNew ? 'INÉDITE' : 'DOUBLON VÉTÉRAN'}
-                      </span>
-                      <span className="font-mono text-[10px] text-parchment-400">
-                        Max {tpl.maxIntegrity}
                       </span>
                     </div>
 
@@ -415,7 +416,7 @@ export const ExtractionScreen: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-blood-400">
-                    <Flame className="h-3 w-3" /> Cercle {nextDemon.circle} / {exp.maxCircles}
+                    <Flame className="h-3 w-3" /> {formatCircleName(nextDemon.circle)}
                   </span>
                   <h3 className="font-display text-lg font-bold text-parchment-100">
                     {nextDemon.name} —{' '}
@@ -477,9 +478,9 @@ export const ExtractionScreen: React.FC = () => {
           >
             <LogOut className="h-4 w-4" />
             {isDefeat
-              ? 'Rentrer à l’Atelier avec les Fragments'
+              ? 'Remonter au Sanctum avec les Fragments'
               : isFinalVictory
-                ? 'Sceller le Butin & Rentrer à l’Atelier'
+                ? 'Sceller le Butin & Remonter au Sanctum'
                 : 'S’extraire & Sécuriser le Butin'}
           </button>
 
@@ -497,7 +498,7 @@ export const ExtractionScreen: React.FC = () => {
               className="flex items-center justify-center gap-2 rounded-xl border border-blood-500/70 bg-blood-900/60 px-6 py-3 font-display text-sm font-bold tracking-wider text-parchment-100 hover:bg-blood-900/90 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ArrowDownCircle className="h-4 w-4 text-blood-400" />
-              Descendre au Cercle {nextDemon.circle} (+{pact.interCircleHeal} Cohésion)
+              Descendre au {formatCircleName(nextDemon.circle)} (+{pact.interCircleHeal} Cohésion)
             </button>
           )}
         </div>

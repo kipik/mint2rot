@@ -138,6 +138,21 @@
   animation: flux-stream 1.4s linear infinite;
 }
 
+@keyframes pentacle-pulse {
+  0%, 100% {
+    stroke-opacity: 0.55;
+    filter: drop-shadow(0 0 4px rgba(242, 207, 108, 0.35));
+  }
+  50% {
+    stroke-opacity: 1;
+    filter: drop-shadow(0 0 10px rgba(242, 207, 108, 0.85));
+  }
+}
+
+.animate-pentacle-pulse {
+  animation: pentacle-pulse 2.2s ease-in-out infinite;
+}
+
 .animate-friction-ember {
   transform-box: fill-box;
   transform-origin: center;

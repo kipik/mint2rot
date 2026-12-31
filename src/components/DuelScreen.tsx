@@ -4,21 +4,28 @@ import {
   ArrowRightLeft,
   Award,
   BookOpen,
+  Compass,
   Flame,
+  Heart,
   Info,
   Moon,
   Music,
   Play,
   RotateCcw,
   ScrollText,
+  Shield,
   ShieldAlert,
+  Skull,
   Sparkles,
+  Swords,
   Undo2,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
 import { DEMON_ART, RITUAL_ARENA_BG } from '../assets/artwork';
+import { formatCircleName } from '../engine/demons';
+import { ELEMENTS } from '../engine/elements';
 import {
   canUndoDuelAction,
   deployRelic,
@@ -35,15 +42,27 @@ import { simulateTurn } from '../engine/simulation';
 import { getTutorialStep, isTutorialActionAllowed } from '../engine/tutorial';
 import { EXTERIOR_LABELS } from '../engine/topology';
 import {
+  formatIntegrityState,
+  getIntegrityState,
   isAwakenedFaceActive,
   isDoubleStateKintsugi,
   isMintFaceActive,
   type DuelState,
 } from '../engine/types';
+
+function formatQualitativeWearReason(label: string): string {
+  return label
+    .replace(/\s*\(\s*-\d+\s*\)/g, '')
+    .replace(/\s*\(\s*\+\d+\s*\)/g, '')
+    .replace(/\s*\(\d+×\d+\)/g, '')
+    .replace(/\s*\(\+\d+\s+Souillure\)/g, '')
+    .replace(/\s*\(-\d+\s+Souillure\)/g, '')
+    .trim();
+}
 import { useGame } from '../store/gameStore';
 import { RelicArtwork } from './RelicArtwork';
-import { RelicCard } from './RelicCard';
-import { AbilityPill, ResourceAmount } from './ResourceIcon';
+import { ElementIcon, RelicCard } from './RelicCard';
+import { AbilityPill, KeywordIcon, ResourceAmount } from './ResourceIcon';
 import { RitualWheel } from './RitualWheel';
 import { TutorialOverlay } from './TutorialOverlay';
 
@@ -382,11 +401,15 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         >
           <div className="flex items-center justify-between gap-1 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-display font-bold tracking-wide text-gold-200">
-                Démonologiste
+              <span
+                className="inline-flex items-center gap-1 font-display font-bold tracking-wide text-gold-200"
+                title="Votre Cohésion astrale (vos points de Vie). Si elle tombe à 0, l’expédition échoue."
+              >
+                <Heart className="h-3.5 w-3.5 text-gold-300 fill-gold-400/30" />
+                Cohésion <span className="font-sans text-[10.5px] font-normal text-parchment-400">(Vie)</span>
               </span>
               <span className="rounded bg-obsidian-950/80 px-1.5 py-0.5 font-mono text-[10px] text-parchment-400 border border-white/[0.06]">
-                C{duel.circle}/{campaign.activeExpedition?.maxCircles ?? 4}
+                {formatCircleName(duel.circle)}
               </span>
               {(duel.pactLevel ?? 0) > 0 &&
                 (() => {
@@ -470,25 +493,92 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
           </div>
         </div>
 
-        {/* Compact Transgression Badge with Hover Popover */}
-        <div className="flex justify-center md:col-span-4">
+        {/* Compact Transgression Badge + Instant Visual Cheat-Sheet Popover */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5 md:col-span-4">
           <div
-            className="group/trans relative inline-flex max-w-full cursor-help items-center gap-2 rounded-lg border border-ether-500/40 bg-ether-900/25 px-3 py-1.5 text-xs transition hover:border-ether-400/70"
+            className="group/trans relative inline-flex max-w-full cursor-help items-center gap-1.5 rounded-lg border border-ether-500/45 bg-ether-900/25 px-2.5 py-1.5 text-xs transition hover:border-ether-400/75"
             title={duel.transgression.description}
           >
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-ether-300" />
-            <span className="truncate font-display text-[11px] font-bold uppercase tracking-wider text-ether-300">
+            <span className="truncate font-display text-[10.5px] font-bold uppercase tracking-wider text-ether-200">
               {duel.transgression.name}
             </span>
-            <Info className="h-3 w-3 shrink-0 text-ether-300/70" />
+            <Info className="h-3 w-3 shrink-0 text-ether-300/75" />
 
-            <div className="pointer-events-none invisible absolute top-full left-1/2 z-50 mt-2 w-72 -translate-x-1/2 rounded-lg border border-ether-500/50 bg-obsidian-950/95 p-3 text-left opacity-0 shadow-2xl transition-opacity duration-150 group-hover/trans:visible group-hover/trans:opacity-100">
+            <div className="pointer-events-none invisible absolute top-full left-1/2 z-50 mt-2 w-80 -translate-x-1/2 rounded-xl border border-ether-500/50 bg-obsidian-950/98 p-3 text-left opacity-0 shadow-2xl transition-opacity duration-150 group-hover/trans:visible group-hover/trans:opacity-100">
               <div className="font-display text-[11px] font-bold uppercase tracking-wider text-ether-300">
-                Transgression · {duel.transgression.name}
+                Pouvoir du Démon (Transgression) · {duel.transgression.name}
               </div>
-              <p className="mt-1 text-xs leading-snug text-parchment-200">
+              <p className="mt-1 text-xs leading-snug text-parchment-100">
                 {duel.transgression.description}
               </p>
+            </div>
+          </div>
+
+          {/* Instant Elemental & Lexicon Aide-Mémoire */}
+          <div className="group/guide relative inline-flex cursor-help items-center gap-1 rounded-lg border border-gold-500/35 bg-obsidian-950/85 px-2 py-1.5 font-mono text-[10px] font-semibold text-gold-200 transition hover:border-gold-300">
+            <Compass className="h-3.5 w-3.5 text-gold-300" />
+            <span>Affinités &amp; Lexique</span>
+
+            <div className="pointer-events-none invisible absolute top-full left-1/2 z-50 mt-2 w-[340px] -translate-x-1/2 rounded-xl border border-gold-500/50 bg-obsidian-950/98 p-3 text-left font-sans opacity-0 shadow-2xl transition-opacity duration-150 group-hover/guide:visible group-hover/guide:opacity-100">
+              <div className="font-display text-[10.5px] font-bold uppercase tracking-wider text-gold-300">
+                Table des Affinités du Pentacle
+              </div>
+              <div className="mt-1.5 space-y-1 text-[11px]">
+                <div className="flex items-center justify-between rounded bg-emerald-950/45 px-2 py-1 border border-emerald-500/25">
+                  <span className="inline-flex items-center gap-1 font-semibold text-parchment-100">
+                    <span style={{ color: ELEMENTS.feu.color }}><ElementIcon element="feu" className="w-3.5 h-3.5" /></span> Feu ↔{' '}
+                    <span style={{ color: ELEMENTS.air.color }}><ElementIcon element="air" className="w-3.5 h-3.5" /></span> Air
+                  </span>
+                  <span className="font-mono text-[10px] text-emerald-300">Alliés : +1 Flux</span>
+                </div>
+                <div className="flex items-center justify-between rounded bg-emerald-950/45 px-2 py-1 border border-emerald-500/25">
+                  <span className="inline-flex items-center gap-1 font-semibold text-parchment-100">
+                    <span style={{ color: ELEMENTS.eau.color }}><ElementIcon element="eau" className="w-3.5 h-3.5" /></span> Eau ↔{' '}
+                    <span style={{ color: ELEMENTS.terre.color }}><ElementIcon element="terre" className="w-3.5 h-3.5" /></span> Terre
+                  </span>
+                  <span className="font-mono text-[10px] text-emerald-300">Alliés : +1 Flux</span>
+                </div>
+                <div className="text-[10px] text-emerald-200/85 px-1">
+                  ✦ Même élément exact (ex. Feu sur Feu) : <strong>+1 Flux &amp; allège l’usure</strong>.
+                </div>
+                <div className="flex items-center justify-between rounded bg-blood-900/35 px-2 py-1 border border-blood-500/30">
+                  <span className="text-rose-200">Feu ⚡ Eau &nbsp;·&nbsp; Air ⚡ Terre</span>
+                  <span className="font-mono text-[10px] text-rose-300">Opposés : -1 Flux · use davantage</span>
+                </div>
+                <div className="flex items-center justify-between rounded bg-ether-900/35 px-2 py-1 border border-ether-500/30">
+                  <span className="inline-flex items-center gap-1 text-ether-200">
+                    <ElementIcon element="ether" className="w-3.5 h-3.5" /> Éther
+                  </span>
+                  <span className="font-mono text-[10px] text-ether-300">Neutre partout · +1 à l’Éveil</span>
+                </div>
+              </div>
+
+              <div className="mt-2.5 border-t border-white/10 pt-2 font-display text-[10.5px] font-bold uppercase tracking-wider text-gold-300">
+                Lexique Rapide
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-1.5 text-[10.5px] text-parchment-200">
+                <div className="flex items-center gap-1.5 rounded bg-obsidian-900 px-2 py-1">
+                  <Heart className="w-3 h-3 shrink-0 text-gold-300" />
+                  <span><strong>Cohésion</strong> = Vie</span>
+                </div>
+                <div className="flex items-center gap-1.5 rounded bg-obsidian-900 px-2 py-1">
+                  <Shield className="w-3 h-3 shrink-0 text-sky-300" />
+                  <span><strong>Gaine</strong> = Bouclier</span>
+                </div>
+                <div className="flex items-center gap-1.5 rounded bg-obsidian-900 px-2 py-1">
+                  <Skull className="w-3 h-3 shrink-0 text-purple-300" />
+                  <span><strong>Souillure</strong> = Poison</span>
+                </div>
+                <div className="flex items-center gap-1.5 rounded bg-obsidian-900 px-2 py-1">
+                  <Flame className="w-3 h-3 shrink-0 text-orange-300" />
+                  <span><strong>Éveil</strong> = Sceau fissuré</span>
+                </div>
+                <div className="col-span-2 flex items-center gap-1.5 rounded bg-obsidian-900 px-2 py-1">
+                  <Swords className="w-3 h-3 shrink-0 text-blood-400" />
+                  <span><strong>Friction</strong> = Choc face-à-face (lourde usure)</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -505,8 +595,12 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
           />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between text-xs">
-              <span className="truncate font-display font-bold tracking-wide text-blood-400">
-                {duel.demon.name}
+              <span
+                className="inline-flex min-w-0 items-center gap-1 truncate font-display font-bold tracking-wide text-blood-400"
+                title={`Cohésion (Vie) de ${duel.demon.name}. Réduisez-la à 0 pour vaincre ce Cercle !`}
+              >
+                <Heart className="h-3.5 w-3.5 shrink-0 text-blood-400 fill-blood-500/35" />
+                <span className="truncate">{duel.demon.name}</span>
               </span>
               <span className="font-mono text-sm font-bold text-parchment-50">
                 {duel.enemyCohesion}
@@ -631,7 +725,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               ))}
               {turnFx.bonusPa > 0 && (
                 <span className="rounded-full border border-amber-400/70 bg-amber-950/90 px-2.5 py-1 font-mono text-xs font-bold text-amber-200 shadow-lg">
-                  +{turnFx.bonusPa} PA
+                  +{turnFx.bonusPa} {turnFx.bonusPa > 1 ? 'Rites' : 'Rite'}
                 </span>
               )}
               {turnFx.bonusLoot.essence > 0 && (
@@ -664,17 +758,17 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
           <div className="relative z-10 mb-0.5 flex min-h-[26px] items-center justify-center text-xs">
             {selectedGrimoireRelicId ? (
               <span className="rounded-full border border-emerald-500/50 bg-emerald-950/85 px-3 py-0.5 font-medium text-emerald-200 backdrop-blur-sm">
-                Cliquez sur un sommet libre (E1–E5) pour poser{' '}
-                <strong>{duel.relics[selectedGrimoireRelicId]?.name}</strong> (1 PA · Échap pour annuler)
+                Cliquez sur une pointe libre du Pentacle (E1–E5) pour poser{' '}
+                <strong>{duel.relics[selectedGrimoireRelicId]?.name}</strong> (1 Rite · Échap pour annuler)
               </span>
             ) : movingFromVertex !== null ? (
               <span className="rounded-full border border-gold-400/60 bg-gold-500/20 px-3 py-0.5 font-medium text-gold-200 backdrop-blur-sm">
-                Choisissez un sommet libre pour déplacer depuis{' '}
-                {EXTERIOR_LABELS[movingFromVertex]} (1 PA)
+                Choisissez une pointe libre du Pentacle pour déplacer depuis{' '}
+                {EXTERIOR_LABELS[movingFromVertex]} (1 Rite)
               </span>
             ) : (
               <span className="rounded-full bg-obsidian-950/65 px-3 py-0.5 text-[11px] text-parchment-300/80 backdrop-blur-xs">
-                Touches 1–6 : Grimoire · Z : Annuler action · Survol : résultat exact
+                Touches 1–6 : Reliquaire · Z : Annuler action · Survol : résultat exact
               </span>
             )}
           </div>
@@ -715,19 +809,69 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                   </h3>
                   {isDoubleStateKintsugi(selectedRelic) && (
                     <span className="shrink-0 rounded border border-gold-400/60 bg-gold-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-gold-200">
-                      DOUBLE OR
+                      CHRYSOPÉE✦
                     </span>
                   )}
                 </div>
-                <span className="shrink-0 font-mono text-xs text-parchment-200">
-                  {selectedRelic.integrity}
-                  <span className="text-parchment-500">
-                    /{selectedRelic.maxIntegrity}
-                  </span>
-                </span>
+                {(() => {
+                  const selState = getIntegrityState(selectedRelic.integrity);
+                  const selLabel = formatIntegrityState(
+                    selectedRelic.integrity,
+                    selectedRelic.broken
+                  );
+                  const safeMax = Math.max(1, selectedRelic.maxIntegrity);
+                  const selPct = Math.max(
+                    0,
+                    Math.min(100, (selectedRelic.integrity / safeMax) * 100)
+                  );
+                  const notchPct = Math.max(
+                    2,
+                    Math.min(98, (50 / safeMax) * 100)
+                  );
+                  const badgeCls =
+                    selState === 'rupture'
+                      ? 'border-zinc-700 bg-zinc-900/90 text-zinc-400'
+                      : selState === 'critique'
+                        ? 'border-blood-500/70 bg-blood-900/80 text-blood-400'
+                        : selState === 'fissure'
+                          ? 'border-orange-500/60 bg-orange-950/80 text-orange-200'
+                          : selState === 'fragilise'
+                            ? 'border-amber-500/40 bg-amber-950/70 text-amber-300'
+                            : 'border-emerald-500/40 bg-emerald-950/70 text-emerald-300';
+                  const barCls =
+                    selState === 'rupture'
+                      ? 'bg-zinc-600'
+                      : selState === 'critique'
+                        ? 'bg-blood-400'
+                        : selState === 'fissure'
+                          ? 'bg-orange-500'
+                          : selState === 'fragilise'
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-500';
+                  return (
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${badgeCls}`}
+                      >
+                        {selLabel}
+                      </span>
+                      <div className="relative h-1.5 w-16 overflow-hidden rounded-full bg-obsidian-950 border border-white/[0.08]">
+                        <div
+                          className="absolute top-0 bottom-0 z-20 w-0.5 bg-orange-300/90"
+                          style={{ left: `${notchPct}%` }}
+                          title="Seuil d’Éveil"
+                        />
+                        <div
+                          className={`h-full transition-all ${barCls}`}
+                          style={{ width: `${selPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2 flex flex-col gap-1">
                 {selectedRelic.abilities.mint && (
                   <AbilityPill
                     ability={selectedRelic.abilities.mint}
@@ -735,7 +879,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     active={
                       isMintFaceActive(selectedRelic) && !selectedDeployed.sleeping
                     }
-                    prefixLabel="Mint"
+                    expanded
                   />
                 )}
                 {selectedRelic.abilities.awakened && (
@@ -746,28 +890,29 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                       isAwakenedFaceActive(selectedRelic) &&
                       !selectedDeployed.sleeping
                     }
-                    prefixLabel="Éveil"
                     doubleState={isDoubleStateKintsugi(selectedRelic)}
                     extraNote={selectedRelic.awakenedBonus.description}
+                    expanded
                   />
                 )}
                 {selectedRelic.abilities.rupture && (
                   <AbilityPill
                     ability={selectedRelic.abilities.rupture}
                     phase="rupture"
-                    prefixLabel="Rupture"
+                    expanded
                   />
                 )}
                 {selectedSlot?.enemyRelic?.ability && (
                   <AbilityPill
                     ability={selectedSlot.enemyRelic.ability}
                     phase="enemy"
-                    prefixLabel={selectedSlot.enemyRelic.name}
+                    prefixLabel={`Ennemi · ${selectedSlot.enemyRelic.name}`}
+                    expanded
                   />
                 )}
               </div>
 
-              <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={
@@ -784,14 +929,22 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                         : selectedDeployedVertex
                     )
                   }
-                  className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     movingFromVertex === selectedDeployedVertex
                       ? 'border-gold-300 bg-gold-500/20 text-gold-200'
                       : 'border-white/[0.08] bg-obsidian-850 text-parchment-200 hover:border-gold-400/50'
                   }`}
                 >
-                  <ArrowRightLeft className="w-3 h-3" />
-                  Dépl.
+                  <span className="flex w-full items-center justify-between text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1">
+                      <ArrowRightLeft className="w-3 h-3" />
+                      Déplacer
+                    </span>
+                    <span className="font-mono text-[9.5px] text-parchment-400">1 Rite</span>
+                  </span>
+                  <span className="text-[9.5px] text-parchment-400">
+                    Vers un autre emplacement
+                  </span>
                 </button>
 
                 <button
@@ -810,10 +963,20 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     setHoverAction(null);
                     toggleSleepAction(selectedDeployedVertex);
                   }}
-                  className="flex items-center justify-center gap-1 rounded-lg border border-sky-700/50 bg-sky-950/50 px-2 py-1.5 text-[11px] font-semibold text-sky-200 hover:border-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex flex-col items-start rounded-lg border border-sky-700/50 bg-sky-950/50 px-2.5 py-1.5 text-left text-sky-200 hover:border-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Moon className="w-3 h-3" />
-                  {selectedDeployed.sleeping ? 'Éveil' : 'Veille'}
+                  <span className="flex w-full items-center justify-between text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1">
+                      <Moon className="w-3 h-3" />
+                      {selectedDeployed.sleeping ? 'Réveiller' : 'Mettre en Veille'}
+                    </span>
+                    <span className="font-mono text-[9.5px] text-sky-300/80">1 Rite</span>
+                  </span>
+                  <span className="text-[9.5px] text-sky-200/75">
+                    {selectedDeployed.sleeping
+                      ? 'Réactive Flux & effets'
+                      : 'Protège : 0 Flux, 0 Usure'}
+                  </span>
                 </button>
 
                 <button
@@ -832,26 +995,35 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     setHoverAction(null);
                     scarifyRelicAction(selectedDeployedVertex);
                   }}
-                  className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     tutorialStep?.highlightTarget === 'action:scarify'
                       ? 'tutorial-highlight border-gold-300 bg-blood-900/80 text-gold-100'
                       : freeScarify
                         ? 'border-orange-400 bg-orange-900/70 text-orange-100 hover:border-orange-300'
-                        : 'border-blood-500/60 bg-blood-900/60 text-blood-400 hover:border-blood-400'
+                        : 'border-blood-500/60 bg-blood-900/60 text-rose-200 hover:border-blood-400'
                   }`}
                   title={
                     selectedRelic.integrity > 50
-                      ? `Abaisse à 50 et déclenche l’Éveil immédiat (${scarifyCost} PA)`
-                      : `Ultime Canalisation : +3 Flux ce tour puis Rupture (${scarifyCost} PA)`
+                      ? `Entaille le sceau pour provoquer l’Éveil immédiat (${scarifyCost} Rite)`
+                      : `Ultime Canalisation : +3 Flux sur chaque lien actif ce tour, puis se brise en Rupture (${scarifyCost} Rite)`
                   }
                 >
-                  <Zap className="w-3 h-3" />
-                  {selectedRelic.integrity > 50 ? 'Scarif.' : 'Ultime'}
-                  {freeScarify && (
-                    <span className="font-mono text-[9px] text-gold-200">
-                      0PA
+                  <span className="flex w-full items-center justify-between text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1">
+                      <Zap className="w-3 h-3 text-orange-300" />
+                      {selectedRelic.integrity > 50
+                        ? 'Scarifier (Éveil)'
+                        : 'Ultime (Sacrifice)'}
                     </span>
-                  )}
+                    <span className="font-mono text-[9.5px] text-gold-200">
+                      {freeScarify ? '0 Rite' : '1 Rite'}
+                    </span>
+                  </span>
+                  <span className="text-[9.5px] opacity-85">
+                    {selectedRelic.integrity > 50
+                      ? 'Entaille le sceau → Éveil'
+                      : '+3 Flux ce tour puis Bris !'}
+                  </span>
                 </button>
 
                 <button
@@ -870,20 +1042,36 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     setSelectedDeployedVertex(null);
                     recallRelicAction(selectedDeployedVertex);
                   }}
-                  className="flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-obsidian-850 px-2 py-1.5 text-[11px] font-semibold text-parchment-200 hover:border-amber-400/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex flex-col items-start rounded-lg border border-white/[0.08] bg-obsidian-850 px-2.5 py-1.5 text-left text-parchment-200 hover:border-amber-400/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  Repli
+                  <span className="flex w-full items-center justify-between text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1">
+                      <RotateCcw className="w-3 h-3" />
+                      Replier
+                    </span>
+                    <span className="font-mono text-[9.5px] text-parchment-400">1 Rite</span>
+                  </span>
+                  <span className="text-[9.5px] text-parchment-400">
+                    Ranger au Reliquaire (1t récup.)
+                  </span>
                 </button>
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-white/[0.07] bg-obsidian-900/70 px-3 py-2.5 text-xs">
-              <div className="font-display text-[10px] font-bold uppercase tracking-wider text-blood-400">
-                Actions du Démon · Tour {duel.turn}
+            <div className="rounded-xl border border-white/[0.07] bg-obsidian-900/75 px-3 py-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-[10px] font-bold uppercase tracking-wider text-blood-400">
+                  Mouvements du Démon · Tour {duel.turn}
+                </span>
+                <span className="font-mono text-[9.5px] text-parchment-400">
+                  100 % visible
+                </span>
               </div>
               <p className="mt-1 text-parchment-200 leading-snug">
                 {duel.enemyIntents.map((i) => i.description).join(' · ')}
+              </p>
+              <p className="mt-1.5 border-t border-white/[0.06] pt-1.5 text-[10.5px] text-parchment-400">
+                Astuce : cliquez sur une relique prête du <strong>Reliquaire</strong> pour la poser, ou sur une relique déjà en jeu pour la <strong>Scarifier, Déplacer, Mettre en Veille ou Replier</strong>.
               </p>
             </div>
           )}
@@ -957,47 +1145,81 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
 
             {inspectorTab === 'summary' ? (
               <div className="mt-2.5 flex flex-1 flex-col gap-2.5">
-                {/* 3 Outcome KPIs */}
+                {/* 3 Outcome KPIs with explicit formula breakdown */}
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                  <div
+                    className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2"
+                    title="Chaque territoire à jauge ≥ +2 est conquis et inflige 1 dégât au Démon. Dès 3 territoires conquis, le Pentacle s’active !"
+                  >
                     <div className="text-[10px] uppercase tracking-wider text-parchment-400">
-                      Territoires
+                      Territoires ★
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-bold text-gold-200">
                       {preview.playerControlledBefore} →{' '}
                       {preview.playerControlledAfter}
                       <span className="text-parchment-500">/5</span>
                     </div>
+                    <div className="mt-0.5 font-mono text-[9px] text-parchment-400">
+                      {preview.playerPentacleResonance
+                        ? `Pentacle +${preview.playerPentacleBonusDamage} actif !`
+                        : '3 requis → Pentacle'}
+                    </div>
                   </div>
 
-                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                  <div
+                    className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2"
+                    title="Dégâts infligés à la Cohésion (Vie) du Démon en résolvant ce tour"
+                  >
                     <div className="text-[10px] uppercase tracking-wider text-parchment-400">
-                      Dégâts Démon
+                      Vie Démon
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300">
                       -{preview.damageToEnemy}
-                      {preview.playerPentacleResonance && (
-                        <span className="ml-1 text-[10px] text-gold-300">
-                          (+{preview.playerPentacleBonusDamage})
-                        </span>
-                      )}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[9px] text-emerald-200/80">
+                      {[
+                        `${preview.playerControlledAfter}★`,
+                        preview.playerPentacleBonusDamage > 0
+                          ? `+${preview.playerPentacleBonusDamage} Pent.`
+                          : null,
+                        preview.bonusDamageToEnemy > 0
+                          ? `+${preview.bonusDamageToEnemy} Effet`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2">
+                  <div
+                    className="rounded-lg border border-white/[0.06] bg-obsidian-950/75 p-2"
+                    title="Dégâts subis sur votre Cohésion (Vie) et soins éventuels en fin de tour"
+                  >
                     <div className="text-[10px] uppercase tracking-wider text-parchment-400">
-                      Dégâts Subis
+                      Votre Vie
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-bold text-blood-400">
                       -{preview.damageToPlayer}
-                      {preview.enemyPentacleResonance && (
-                        <span className="ml-1 text-[10px]">(+1)</span>
-                      )}
                       {preview.playerCohesionHealed > 0 && (
                         <span className="ml-1 text-xs text-emerald-300">
                           +{preview.playerCohesionHealed}
                         </span>
                       )}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[9px] text-parchment-400">
+                      {preview.damageToPlayer === 0 && preview.playerCohesionHealed === 0
+                        ? 'Aucun dégât'
+                        : [
+                            preview.enemyControlledAfter > 0
+                              ? `${preview.enemyControlledAfter}☠ terr.`
+                              : null,
+                            preview.enemyPentacleResonance ? '+1 Pent.' : null,
+                            preview.bonusDamageToPlayer > 0
+                              ? `+${preview.bonusDamageToPlayer} direct`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
                     </div>
                   </div>
                 </div>
@@ -1029,7 +1251,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                     ))}
                     {preview.bonusPaNextTurn > 0 && (
                       <span className="rounded border border-amber-500/40 bg-amber-950/80 px-2 py-0.5 text-amber-200">
-                        +{preview.bonusPaNextTurn} PA tour suiv.
+                        +{preview.bonusPaNextTurn} {preview.bonusPaNextTurn > 1 ? 'Rites' : 'Rite'} tour suiv.
                       </span>
                     )}
                     {preview.bonusLoot.essence > 0 && (
@@ -1076,14 +1298,20 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                               : 'border-emerald-600/30 bg-emerald-950/25 text-parchment-200'
                         }`}
                       >
-                        <span className="truncate">
-                          <strong className="font-display">{t.sourceName}</strong>{' '}
-                          ·{' '}
-                          <span className="font-mono text-[10px]">
-                            {t.label}
+                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                          <KeywordIcon
+                            keyword={t.keyword}
+                            className="w-3.5 h-3.5 shrink-0 opacity-90"
+                          />
+                          <span className="truncate">
+                            <strong className="font-display">{t.sourceName}</strong>{' '}
+                            ·{' '}
+                            <span className="font-mono text-[10px]">
+                              {t.label}
+                            </span>
                           </span>
                         </span>
-                        <span className="shrink-0 text-[10px] text-parchment-300">
+                        <span className="shrink-0 text-[10px] text-parchment-200">
                           {t.detail}
                         </span>
                       </div>
@@ -1102,80 +1330,151 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
               </div>
             ) : inspectorTab === 'wear' ? (
               <div className="mt-2.5 flex-1 space-y-2 overflow-y-auto max-h-[240px] pr-1">
+                <div className="rounded-md border border-white/[0.06] bg-obsidian-950/80 px-2 py-1 font-mono text-[9.5px] text-parchment-400">
+                  <strong className="text-emerald-300">Maintien</strong> = préservée · <strong className="text-amber-300">Pression</strong> = s’use · <strong className="text-blood-400">Friction</strong> = choc brutal · <strong className="text-orange-300">Fissurée</strong> = Éveil
+                </div>
                 {preview.relicWear.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-white/[0.08] p-3 text-center text-xs italic text-parchment-500">
-                    Aucune relique déployée sur la Roue.
+                    Aucune relique déployée sur le Pentacle.
                   </p>
                 ) : (
-                  preview.relicWear.map((w) => (
-                    <div
-                      key={w.relicId}
-                      className={`rounded-lg border p-2.5 text-xs ${
-                        w.willBreak
-                          ? 'border-blood-500/70 bg-blood-900/35'
-                          : w.willAwaken
-                            ? 'border-orange-500/60 bg-orange-950/35'
-                            : 'border-white/[0.07] bg-obsidian-950/65'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-display font-bold text-parchment-100">
-                          {EXTERIOR_LABELS[w.vertexId]} · {w.relicName}
-                        </span>
-                        <span className="font-mono font-bold">
-                          {w.integrityBefore} →{' '}
-                          <span
-                            className={
-                              w.willBreak
-                                ? 'text-blood-400'
-                                : w.integrityAfter < w.integrityBefore
-                                  ? 'text-amber-300'
-                                  : 'text-emerald-300'
-                            }
-                          >
-                            {w.integrityAfter}
-                          </span>
-                        </span>
-                      </div>
+                  preview.relicWear.map((w) => {
+                    const srcRelic = duel.relics[w.relicId];
+                    const safeMax = Math.max(1, srcRelic?.maxIntegrity ?? 100);
+                    const curPct = Math.max(0, Math.min(100, (w.integrityBefore / safeMax) * 100));
+                    const afterPct = Math.max(0, Math.min(100, (w.integrityAfter / safeMax) * 100));
+                    const basePct = Math.min(curPct, afterPct);
+                    const deltaPct = Math.abs(curPct - afterPct);
+                    const notchPct = Math.max(2, Math.min(98, (50 / safeMax) * 100));
+                    const stateBefore = formatIntegrityState(w.integrityBefore);
+                    const stateAfter = w.willBreak
+                      ? 'Brisée'
+                      : formatIntegrityState(w.integrityAfter);
+                    const afterKind = w.willBreak
+                      ? 'rupture'
+                      : getIntegrityState(w.integrityAfter);
+                    const barCls =
+                      afterKind === 'rupture'
+                        ? 'bg-zinc-600'
+                        : afterKind === 'critique'
+                          ? 'bg-blood-400'
+                          : afterKind === 'fissure'
+                            ? 'bg-orange-500'
+                            : afterKind === 'fragilise'
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-500';
 
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {w.reasons.map((r, idx) => (
-                          <span
-                            key={idx}
-                            className="rounded bg-obsidian-900 px-1.5 py-0.5 font-mono text-[10px] text-parchment-300 border border-white/5"
-                          >
-                            {r.label}{' '}
-                            {r.delta !== 0 && (
-                              <strong
+                    return (
+                      <div
+                        key={w.relicId}
+                        className={`rounded-lg border p-2.5 text-xs ${
+                          w.willBreak
+                            ? 'border-blood-500/70 bg-blood-900/35'
+                            : w.willAwaken
+                              ? 'border-orange-500/60 bg-orange-950/35'
+                              : 'border-white/[0.07] bg-obsidian-950/65'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-display font-bold text-parchment-100">
+                            {EXTERIOR_LABELS[w.vertexId]} · {w.relicName}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10.5px] font-bold">
+                            {stateBefore === stateAfter ? (
+                              <span
                                 className={
-                                  r.delta < 0
-                                    ? 'text-blood-400'
-                                    : 'text-emerald-300'
+                                  w.integrityAfter < w.integrityBefore
+                                    ? 'text-amber-300'
+                                    : w.integrityAfter > w.integrityBefore
+                                      ? 'text-emerald-300'
+                                      : 'text-parchment-300'
                                 }
                               >
-                                {r.delta > 0 ? `+${r.delta}` : r.delta}
-                              </strong>
+                                {stateBefore}
+                                {w.integrityAfter < w.integrityBefore
+                                  ? ' · s’use'
+                                  : w.integrityAfter > w.integrityBefore
+                                    ? ' · apaisée'
+                                    : ''}
+                              </span>
+                            ) : (
+                              <span>
+                                <span className="text-parchment-300">{stateBefore}</span>
+                                {' → '}
+                                <span
+                                  className={
+                                    w.willBreak
+                                      ? 'text-blood-400'
+                                      : w.willAwaken
+                                        ? 'text-orange-300'
+                                        : w.integrityAfter < w.integrityBefore
+                                          ? 'text-amber-300'
+                                          : 'text-emerald-300'
+                                  }
+                                >
+                                  {stateAfter}
+                                </span>
+                              </span>
                             )}
                           </span>
-                        ))}
-                      </div>
+                        </div>
 
-                      {(w.willAwaken || w.willBreak) && (
-                        <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] font-bold">
-                          {w.willAwaken && (
-                            <span className="inline-flex items-center gap-1 text-orange-300">
-                              <Flame className="w-3 h-3" /> ÉVEIL À LA RÉSOLUTION
-                            </span>
-                          )}
-                          {w.willBreak && (
-                            <span className="inline-flex items-center gap-1 text-blood-400">
-                              <AlertTriangle className="w-3 h-3" /> RUPTURE FATALE
-                            </span>
+                        <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-obsidian-900 border border-white/[0.06]">
+                          <div
+                            className="absolute top-0 bottom-0 z-20 w-0.5 bg-orange-300/90"
+                            style={{ left: `${notchPct}%` }}
+                            title="Seuil d’Éveil"
+                          />
+                          <div
+                            className={`absolute top-0 bottom-0 left-0 ${barCls}`}
+                            style={{ width: `${basePct}%` }}
+                          />
+                          {deltaPct > 0 && (
+                            <div
+                              className={`absolute top-0 bottom-0 ${
+                                w.integrityAfter < w.integrityBefore
+                                  ? 'bg-blood-400/80 animate-pulse'
+                                  : 'bg-emerald-400/85'
+                              }`}
+                              style={{ left: `${basePct}%`, width: `${deltaPct}%` }}
+                            />
                           )}
                         </div>
-                      )}
-                    </div>
-                  ))
+
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {w.reasons.map((r, idx) => (
+                            <span
+                              key={idx}
+                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] border ${
+                                r.delta < 0
+                                  ? 'border-blood-500/35 bg-blood-900/25 text-rose-200'
+                                  : r.delta > 0
+                                    ? 'border-emerald-500/35 bg-emerald-950/35 text-emerald-200'
+                                    : 'border-white/10 bg-obsidian-900 text-parchment-300'
+                              }`}
+                            >
+                              {formatQualitativeWearReason(r.label)}
+                            </span>
+                          ))}
+                        </div>
+
+                        {(w.willAwaken || w.willBreak) && (
+                          <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] font-bold">
+                            {w.willAwaken && (
+                              <span className="inline-flex items-center gap-1 text-orange-300">
+                                <Flame className="w-3 h-3" /> ÉVEIL À LA RÉSOLUTION
+                              </span>
+                            )}
+                            {w.willBreak && (
+                              <span className="inline-flex items-center gap-1 text-blood-400">
+                                <AlertTriangle className="w-3 h-3" /> RUPTURE FATALE
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             ) : (
@@ -1229,12 +1528,13 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-xs font-bold uppercase tracking-wider text-parchment-200">
-              Grimoire
+              Reliquaire
             </h2>
             <div
               className="flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-obsidian-950/90 px-2.5 py-0.5"
-              title="Points d’Action restants ce tour"
+              title="Rites disponibles ce tour (chaque pose ou manipulation sur le Pentacle consomme 1 Rite)"
             >
+              <Flame className="h-3 w-3 text-gold-300" />
               <div className="flex items-center gap-1">
                 {Array.from({ length: totalPaOrbs }).map((_, idx) => {
                   const filled = idx < duel.pa;
@@ -1254,7 +1554,7 @@ export const DuelScreen: React.FC<{ onOpenRules: () => void }> = ({
                 })}
               </div>
               <span className="font-mono text-[11px] font-bold text-gold-200">
-                {duel.pa}/{duel.maxPa} PA
+                {duel.pa}/{duel.maxPa} Rites
               </span>
             </div>
 

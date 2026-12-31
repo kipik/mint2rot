@@ -11,17 +11,19 @@ import {
   Zap,
 } from 'lucide-react';
 import { ELEMENTS } from '../engine/elements';
+import { formatAbilityMicroSummary } from '../engine/keywords';
 import {
   getIntegrityState,
   isAwakenedFaceActive,
   isAwakenedIntegrity,
   isDoubleStateKintsugi,
   isMintFaceActive,
+  type AwakenedBonus,
   type Element,
   type RelicInstance,
   type RelicWearPreview,
 } from '../engine/types';
-import { AbilityPill } from './ResourceIcon';
+import { AbilityPill, KeywordIcon } from './ResourceIcon';
 import { RelicArtwork } from './RelicArtwork';
 
 export function ElementIcon({
@@ -46,12 +48,58 @@ export function ElementIcon({
 }
 
 const STATE_LABELS = {
-  stable: { text: 'Mint', cls: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/70' },
-  fragilise: { text: 'Frag.', cls: 'text-amber-300 border-amber-500/40 bg-amber-950/70' },
-  fissure: { text: 'Éveil', cls: 'text-orange-200 border-orange-500/60 bg-orange-950/80' },
-  critique: { text: 'Crit.', cls: 'text-blood-400 border-blood-500/70 bg-blood-900/80' },
-  rupture: { text: 'Brisée', cls: 'text-zinc-400 border-zinc-700 bg-zinc-900/90' },
+  stable: {
+    text: 'Scellée',
+    compactText: 'Scellée',
+    hint: 'Sceau de cire intact : face Scellée active. S’Éveille une fois fissurée.',
+    cls: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/70',
+  },
+  fragilise: {
+    text: 'Fragilisée',
+    compactText: 'Fragilisée',
+    hint: 'Sceau entamé : proche du seuil d’Éveil.',
+    cls: 'text-amber-300 border-amber-500/40 bg-amber-950/70',
+  },
+  fissure: {
+    text: 'Éveillée',
+    compactText: 'Éveillée ⚡',
+    hint: 'Sceau fissuré : bonus de Flux et capacité d’Éveil actifs !',
+    cls: 'text-orange-200 border-orange-500/60 bg-orange-950/80',
+  },
+  critique: {
+    text: 'Critique',
+    compactText: 'Critique !',
+    hint: 'Éveillée mais au bord de la Rupture : repliez-la, mettez-la en veille ou sacrifiez-la !',
+    cls: 'text-blood-400 border-blood-500/70 bg-blood-900/80',
+  },
+  rupture: {
+    text: 'Brisée',
+    compactText: 'Brisée',
+    hint: 'Brisée au combat : doit être recomposée sur l’Athanor du Sanctum avec 1 Fragment.',
+    cls: 'text-zinc-400 border-zinc-700 bg-zinc-900/90',
+  },
 };
+
+function formatRelayBadge(bonus: AwakenedBonus): string {
+  if (bonus.relayPower <= 0 || bonus.relayDirection === 'none') return '';
+  if (bonus.relayDirection === 'ccw') return `◄ Relais +${bonus.relayPower}`;
+  if (bonus.relayDirection === 'cw') return `Relais +${bonus.relayPower} ►`;
+  return `◄ Relais +${bonus.relayPower} ►`;
+}
+
+function formatPendingAwakenGain(bonus: AwakenedBonus): string {
+  const parts: string[] = [];
+  if (bonus.flowCCW > 0 && bonus.flowCW > 0 && bonus.flowCCW === bonus.flowCW) {
+    parts.push(`+${bonus.flowCCW}◄►`);
+  } else {
+    if (bonus.flowCCW > 0) parts.push(`+${bonus.flowCCW}◄`);
+    if (bonus.flowCW > 0) parts.push(`+${bonus.flowCW}►`);
+  }
+  if (bonus.relayPower > 0 && bonus.relayDirection !== 'none') {
+    parts.push(`Relais +${bonus.relayPower}`);
+  }
+  return parts.join(' ');
+}
 
 function hashSeed(str: string): number {
   let h = 2166136261;
@@ -280,7 +328,7 @@ export const RelicCard: React.FC<RelicCardProps> = ({
               {ready && !relic.broken && (
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]"
-                  title="Prête à déployer (1 PA)"
+                  title="Prête à déployer (1 Rite)"
                 />
               )}
               <span className="truncate font-display text-xs font-bold tracking-wide text-parchment-50">
@@ -299,16 +347,16 @@ export const RelicCard: React.FC<RelicCardProps> = ({
           {relic.sleeved && (
             <span
               className="inline-flex items-center gap-0.5 rounded bg-sky-950/90 px-1 py-0.5 font-mono text-[9.5px] font-semibold text-sky-300 border border-sky-500/40"
-              title="Gaine protectrice active"
+              title="Gaine protectrice active : absorbe la prochaine usure"
             >
               <Shield className="w-2.5 h-2.5" />
-              {relic.sleeveShield}
+              {!compact && <span>Gaine</span>}
             </span>
           )}
           {relic.taint > 0 && (
             <span
               className="inline-flex items-center gap-0.5 rounded bg-purple-950/90 px-1 py-0.5 font-mono text-[9.5px] font-semibold text-purple-300 border border-purple-500/40"
-              title={`Souillure : +${relic.taint * 2} usure/tour`}
+              title="Souillure : ronge la relique à chaque tour actif"
             >
               <Skull className="w-2.5 h-2.5" />
               {relic.taint}
@@ -319,17 +367,17 @@ export const RelicCard: React.FC<RelicCardProps> = ({
               className="rounded bg-gold-500/20 px-1 py-0.5 font-mono text-[9.5px] font-bold text-gold-300 border border-gold-400/50"
               title={
                 doubleState
-                  ? 'Double État Kintsugi : +1 Flux et capacités Mint + Éveil actives simultanément'
-                  : 'Sublimée par l’Or Kintsugi (+1 Flux, structure rigide)'
+                  ? 'Chrysopée (Or Philosophal) : +1 Flux et capacités Scellée + Éveil actives en même temps !'
+                  : 'Or Philosophal : +1 Flux permanent (structure rigide)'
               }
             >
               {doubleState ? 'OR✦' : 'OR'}
             </span>
           )}
-          {relic.scars.length > 0 && (
+          {relic.scars.length > 0 && !compact && (
             <span
               className="font-mono text-[9.5px] text-gold-300/80"
-              title={`${relic.scars.length} cicatrice(s)`}
+              title={`${relic.scars.length} cicatrice(s) gravée(s)`}
             >
               ✦{relic.scars.length}
             </span>
@@ -337,86 +385,149 @@ export const RelicCard: React.FC<RelicCardProps> = ({
         </div>
       </div>
 
-      {/* 2. Hero Flux row */}
+      {/* 2. Hero Flux row + Awakening gain preview */}
       <div
-        className="relative z-10 mt-1.5 flex items-center justify-between gap-1 rounded bg-obsidian-950/80 px-2 py-1 border border-white/[0.06] font-mono"
-        title={`À l’Éveil (≤ 50) : ${relic.awakenedBonus.description}`}
+        className="relative z-10 mt-1.5 flex items-center justify-between gap-1 rounded bg-obsidian-950/85 px-2 py-1 border border-white/[0.07] font-mono"
+        title={`Flux projeté vers les 2 foyers liés · À l’Éveil : ${relic.awakenedBonus.description}`}
       >
-        <span className="flex items-center gap-1 text-[11px] text-parchment-400" title="Flux Antihoraire">
+        <span
+          className="flex items-center gap-1 text-[11px] text-parchment-300"
+          title="Flux Antihoraire (côté ◄)"
+        >
           ◄ <strong className="text-sm font-bold text-parchment-50">{effCCW}</strong>
         </span>
-        <span className="text-[9.5px] uppercase tracking-wider text-parchment-400">
+
+        <span className="flex items-center justify-center text-[9px] tracking-wide">
           {awakened && relic.awakenedBonus.relayPower > 0 ? (
-            <span className="rounded bg-orange-950/70 px-1.5 py-0.5 text-orange-200 border border-orange-500/40">
-              R+{relic.awakenedBonus.relayPower}
+            <span
+              className="rounded bg-orange-950/80 px-1.5 py-0.5 font-bold text-orange-200 border border-orange-500/45"
+              title="Relais actif : propage du Flux vers le foyer intérieur suivant"
+            >
+              {formatRelayBadge(relic.awakenedBonus)}
+            </span>
+          ) : !awakened && !relic.broken && formatPendingAwakenGain(relic.awakenedBonus) ? (
+            <span
+              className="rounded bg-obsidian-900/90 px-1.5 py-0.5 text-parchment-400 border border-white/[0.06]"
+              title={`Gain débloqué à l’Éveil : ${relic.awakenedBonus.description}`}
+            >
+              Éveil : <span className="text-orange-300 font-semibold">{formatPendingAwakenGain(relic.awakenedBonus)}</span>
             </span>
           ) : (
-            'Flux'
+            <span className="uppercase text-parchment-400">Flux</span>
           )}
         </span>
-        <span className="flex items-center gap-1 text-[11px] text-parchment-400" title="Flux Horaire">
+
+        <span
+          className="flex items-center gap-1 text-[11px] text-parchment-300"
+          title="Flux Horaire (côté ►)"
+        >
           <strong className="text-sm font-bold text-parchment-50">{effCW}</strong> ►
         </span>
       </div>
 
-      {/* 3. Merged Integrity Row */}
-      <div className="relative z-10 mt-1.5">
-        <div className="flex items-center justify-between gap-1 text-[10px] font-mono mb-1">
-          <span className={`rounded border px-1 py-0.2 font-semibold leading-tight ${stateInfo.cls}`}>
-            {stateInfo.text}
-          </span>
-          <span className="text-parchment-200 shrink-0">
-            {wearPreview && previewAfter !== relic.integrity ? (
-              <span>
-                {relic.integrity}
-                <span
-                  className={
-                    previewAfter < relic.integrity
-                      ? 'text-blood-400 font-bold'
-                      : 'text-emerald-300 font-bold'
-                  }
-                >
-                  {' '}
-                  → {previewAfter}
+      {/* 3. Merged Qualitative State Row with Visual Gauge & Erosion Preview */}
+      {(() => {
+        const safeMax = Math.max(1, relic.maxIntegrity);
+        const curPct = Math.max(0, Math.min(100, (relic.integrity / safeMax) * 100));
+        const afterPct = Math.max(0, Math.min(100, (previewAfter / safeMax) * 100));
+        const basePct = Math.min(curPct, afterPct);
+        const deltaPct = Math.abs(curPct - afterPct);
+        const thresholdPct = Math.max(2, Math.min(98, (50 / safeMax) * 100));
+        const nextState = getIntegrityState(previewAfter);
+        const stateChanged =
+          Boolean(wearPreview) &&
+          (nextState !== state || Boolean(wearPreview?.willAwaken) || Boolean(wearPreview?.willBreak));
+        const nextStateText = wearPreview?.willBreak
+          ? 'Brisée !'
+          : wearPreview?.willAwaken
+            ? 'Éveillée !'
+            : STATE_LABELS[nextState].compactText;
+
+        return (
+          <div className="relative z-10 mt-1.5" title={stateInfo.hint}>
+            <div className="flex items-center justify-between gap-1 text-[10px] font-mono mb-1">
+              <div className="flex items-center gap-1 min-w-0">
+                <span className={`rounded border px-1.5 py-0.2 font-semibold leading-tight ${stateInfo.cls}`}>
+                  {doubleState
+                    ? compact
+                      ? 'Scellée + Éveil✦'
+                      : 'Or Philosophal✦'
+                    : compact
+                      ? stateInfo.compactText
+                      : stateInfo.text}
                 </span>
-              </span>
-            ) : (
-              <span>
-                {relic.integrity}
-                <span className="text-parchment-500">/{relic.maxIntegrity}</span>
-              </span>
-            )}
-          </span>
-        </div>
+              </div>
 
-        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-obsidian-950">
-          {/* 50% awakening threshold marker */}
-          <div
-            className="absolute top-0 bottom-0 z-20 w-px bg-gold-300/70"
-            style={{ left: `${(50 / relic.maxIntegrity) * 100}%` }}
-            title="Seuil d'Éveil (50)"
-          />
-          <div
-            className={`h-full transition-all duration-300 ${barColor}`}
-            style={{
-              width: `${Math.max(0, Math.min(100, (relic.integrity / relic.maxIntegrity) * 100))}%`,
-            }}
-          />
-        </div>
-      </div>
+              {wearPreview && (
+                <span className="shrink-0">
+                  {stateChanged ? (
+                    <span
+                      className={`rounded border px-1 py-0.2 text-[9px] font-bold ${
+                        wearPreview.willBreak
+                          ? 'bg-blood-500/25 text-rose-200 border-blood-400/60'
+                          : wearPreview.willAwaken
+                            ? 'bg-orange-500/20 text-orange-300 border-orange-400/50'
+                            : previewAfter < relic.integrity
+                              ? 'bg-amber-950/70 text-amber-300 border-amber-500/40'
+                              : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                      }`}
+                    >
+                      → {nextStateText}
+                    </span>
+                  ) : previewAfter < relic.integrity ? (
+                    <span className="rounded bg-amber-950/70 px-1 py-0.2 text-[9px] font-semibold text-amber-300 border border-amber-500/35">
+                      S’use
+                    </span>
+                  ) : previewAfter > relic.integrity ? (
+                    <span className="rounded bg-emerald-950/70 px-1 py-0.2 text-[9px] font-semibold text-emerald-300 border border-emerald-500/35">
+                      Apaisée
+                    </span>
+                  ) : null}
+                </span>
+              )}
+            </div>
 
-      {/* 4. Keyword Ability Pills (hover-only explanations) */}
+            <div className="relative h-2 w-full overflow-hidden rounded-full bg-obsidian-950 border border-white/[0.06]">
+              {/* Awakening threshold marker */}
+              <div
+                className="absolute top-0 bottom-0 z-20 w-0.5 bg-orange-300/90 shadow-[0_0_4px_rgba(253,186,116,0.9)]"
+                style={{ left: `${thresholdPct}%` }}
+                title="Seuil d’Éveil — la relique s’Éveille une fois ce repère franchi"
+              />
+              {/* Remaining / intact fill */}
+              <div
+                className={`absolute top-0 bottom-0 left-0 transition-all duration-300 ${barColor}`}
+                style={{ width: `${basePct}%` }}
+              />
+              {/* Projected erosion or healing segment */}
+              {deltaPct > 0 && (
+                <div
+                  className={`absolute top-0 bottom-0 transition-all duration-300 ${
+                    previewAfter < relic.integrity
+                      ? 'bg-blood-400/80 animate-pulse'
+                      : 'bg-emerald-400/85'
+                  }`}
+                  style={{ left: `${basePct}%`, width: `${deltaPct}%` }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 4. Abilities: Full readable rows on standard cards, icons + active summary on compact Grimoire cards */}
       {relic.abilities &&
         (relic.abilities.mint ||
           relic.abilities.awakened ||
-          relic.abilities.rupture) && (
-          <div className="relative z-20 mt-1.5 flex flex-wrap gap-1">
+          relic.abilities.rupture) &&
+        (!compact ? (
+          <div className="relative z-20 mt-2 flex flex-col gap-1">
             {relic.abilities.mint && (
               <AbilityPill
                 ability={relic.abilities.mint}
                 phase="mint"
                 active={mintActive}
-                prefixLabel="M"
+                expanded
               />
             )}
             {relic.abilities.awakened && (
@@ -424,20 +535,103 @@ export const RelicCard: React.FC<RelicCardProps> = ({
                 ability={relic.abilities.awakened}
                 phase="awakened"
                 active={awakenedAbilityActive}
-                prefixLabel="É"
                 doubleState={doubleState}
                 extraNote={relic.awakenedBonus.description}
+                expanded
               />
             )}
             {relic.abilities.rupture && (
               <AbilityPill
                 ability={relic.abilities.rupture}
                 phase="rupture"
-                prefixLabel="R"
+                expanded
               />
             )}
           </div>
-        )}
+        ) : (
+          <div className="relative z-20 mt-1.5 flex flex-col gap-1">
+            <div className="flex flex-wrap gap-1">
+              {relic.abilities.mint && (
+                <AbilityPill
+                  ability={relic.abilities.mint}
+                  phase="mint"
+                  active={mintActive}
+                  prefixLabel="Scellée"
+                />
+              )}
+              {relic.abilities.awakened && (
+                <AbilityPill
+                  ability={relic.abilities.awakened}
+                  phase="awakened"
+                  active={awakenedAbilityActive}
+                  prefixLabel="Éveil"
+                  doubleState={doubleState}
+                  extraNote={relic.awakenedBonus.description}
+                />
+              )}
+              {relic.abilities.rupture && (
+                <AbilityPill
+                  ability={relic.abilities.rupture}
+                  phase="rupture"
+                  prefixLabel="Bris"
+                />
+              )}
+            </div>
+
+            {/* Instant plain-French readout of the currently active power */}
+            {!relic.broken && (
+              <div className="flex items-center gap-1 truncate rounded bg-obsidian-950/75 px-1.5 py-0.5 text-[10px] text-parchment-200 border border-white/[0.05]">
+                {doubleState ? (
+                  <>
+                    <Sparkles className="w-2.5 h-2.5 shrink-0 text-gold-300" />
+                    <span className="truncate text-gold-200">
+                      {[
+                        relic.abilities.mint
+                          ? formatAbilityMicroSummary(relic.abilities.mint, 'mint')
+                          : null,
+                        relic.abilities.awakened
+                          ? formatAbilityMicroSummary(relic.abilities.awakened, 'awakened')
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' + ')}
+                    </span>
+                  </>
+                ) : awakenedAbilityActive && relic.abilities.awakened ? (
+                  <>
+                    <KeywordIcon
+                      keyword={relic.abilities.awakened.keyword}
+                      className="w-2.5 h-2.5 shrink-0 text-orange-300"
+                    />
+                    <span className="truncate text-orange-100">
+                      {formatAbilityMicroSummary(relic.abilities.awakened, 'awakened')}
+                    </span>
+                  </>
+                ) : mintActive && relic.abilities.mint ? (
+                  <>
+                    <KeywordIcon
+                      keyword={relic.abilities.mint.keyword}
+                      className="w-2.5 h-2.5 shrink-0 text-emerald-300"
+                    />
+                    <span className="truncate text-emerald-100">
+                      {formatAbilityMicroSummary(relic.abilities.mint, 'mint')}
+                    </span>
+                  </>
+                ) : relic.abilities.rupture ? (
+                  <>
+                    <KeywordIcon
+                      keyword={relic.abilities.rupture.keyword}
+                      className="w-2.5 h-2.5 shrink-0 text-rose-300"
+                    />
+                    <span className="truncate text-rose-200">
+                      {formatAbilityMicroSummary(relic.abilities.rupture, 'rupture')}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            )}
+          </div>
+        ))}
 
       {/* 5. Non-default State Indicator (no redundant footer on ready cards) */}
       {(deployedAtLabel ||

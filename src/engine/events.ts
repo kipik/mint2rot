@@ -24,14 +24,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'autel-soufre',
       circle: 1,
       title: 'L’Autel du Soufre',
-      subtitle: 'Sanctuaire de Passage · Cercle 1 → 2',
+      subtitle: 'Sanctuaire de Passage · Vers le Deuxième Cercle',
       lore: 'Une vasque d’airain fume au seuil du deuxième Cercle : on peut y entailler un sceau neuf pour en tirer de l’or, ou apaiser ses plaies.',
       choices: [
         {
           id: 'soufre-awaken',
           title: 'Entaille d’Or',
           description:
-            'Abaisse à 50 la relique saine (> 50) la plus intacte (Éveil immédiat) et ajoute +25 Poudre d’Or.',
+            'Entaille et éveille votre relique scellée la plus intacte, et ajoute +25 Poudre d’Or.',
           accent: 'gold',
         },
         {
@@ -45,7 +45,7 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
           id: 'soufre-sleeve',
           title: 'Scellement de Cire',
           description:
-            'Octroie +10 Gaine protectrice à la relique active la moins intacte.',
+            'Enveloppe d’une Gaine protectrice la relique active la moins intacte.',
           accent: 'ether',
         },
       ],
@@ -54,14 +54,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'fontaine-mercure',
       circle: 1,
       title: 'La Fontaine de Mercure',
-      subtitle: 'Bassin Alchimique · Cercle 1 → 2',
+      subtitle: 'Bassin Alchimique · Vers le Deuxième Cercle',
       lore: 'Un filet de vif-argent coule d’une gargouille aveugle : il durcit les sceaux fissurés ou monnaie votre vitalité astrale.',
       choices: [
         {
           id: 'mercure-temper',
           title: 'Trempe Vif-Argent',
           description:
-            'Octroie +10 Gaine protectrice aux 2 reliques intactes les plus abîmées.',
+            'Enveloppe d’une Gaine protectrice vos 2 reliques intactes les plus abîmées.',
           accent: 'ether',
         },
         {
@@ -75,7 +75,7 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
           id: 'mercure-wash',
           title: 'Ablution Argentée',
           description:
-            'Restaure +12 Intégrité à toutes les reliques intactes et dissipe toute Souillure.',
+            'Referme les fissures de toutes vos reliques intactes et dissipe toute Souillure.',
           accent: 'emerald',
         },
       ],
@@ -84,14 +84,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'brasero-penitents',
       circle: 1,
       title: 'Le Brasero des Pénitents',
-      subtitle: 'Chapelle Ardente · Cercle 1 → 2',
+      subtitle: 'Chapelle Ardente · Vers le Deuxième Cercle',
       lore: 'Les braises sacrées réveillent la puissance enfouie sous la cire neuve ou offrent un répit chaleureux aux voyageurs.',
       choices: [
         {
           id: 'brasero-double-awaken',
           title: 'Baptême des Braises',
           description:
-            'Éveille à 50 Intégrité jusqu’à 2 reliques saines (> 50) et ajoute +35 Essence.',
+            'Entaille et éveille jusqu’à 2 reliques encore Scellées, et ajoute +35 Essence.',
           accent: 'gold',
         },
         {
@@ -116,14 +116,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'scriptorium-fendu',
       circle: 2,
       title: 'Le Scriptorium Fendu',
-      subtitle: 'Archives Souterraines · Cercle 2 → 3',
+      subtitle: 'Archives Souterraines · Vers le Troisième Cercle',
       lore: 'Des tables d’ivoire fêlées proposent des pactes d’encre et d’or avant d’affronter le gardien du troisième Cercle.',
       choices: [
         {
           id: 'scriptorium-mend',
-          title: 'Transfusion Kintsugi',
+          title: 'Transfusion Philosophale',
           description:
-            'Coûte 2 Cohésion (min. 1) et restaure +20 Intégrité à toutes les reliques intactes.',
+            'Coûte 2 Cohésion (min. 1) et referme largement les fissures de toutes vos reliques intactes.',
           accent: 'emerald',
         },
         {
@@ -137,7 +137,7 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
           id: 'scriptorium-reforge',
           title: 'Suture d’Urgence',
           description:
-            'Répare une relique brisée à 45 Intégrité (ou octroie +15 Gaine à la première relique éveillée).',
+            'Répare une relique brisée en état d’Éveil (ou enveloppe d’une Gaine protectrice la première relique éveillée).',
           accent: 'ether',
         },
       ],
@@ -146,14 +146,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'ossuaire-reliquaires',
       circle: 2,
       title: 'L’Ossuaire des Reliquaires',
-      subtitle: 'Crypte des Sceaux · Cercle 2 → 3',
+      subtitle: 'Crypte des Sceaux · Vers le Troisième Cercle',
       lore: 'Des milliers de montures brisées tapissent la voûte : on peut y prélever une pièce saine pour ressusciter un talisman détruit.',
       choices: [
         {
           id: 'ossuaire-graft',
           title: 'Greffe d’Ivoire',
           description:
-            'Prélève 15 Intégrité sur votre relique la plus saine pour réparer une relique brisée à 60 (ou +18 Gaine).',
+            'Fragilise votre relique la plus saine pour réparer une relique brisée (ou renforcer la plus abîmée d’une épaisse Gaine).',
           accent: 'ether',
         },
         {
@@ -176,28 +176,28 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'miroir-parjures',
       circle: 2,
       title: 'Le Miroir des Parjures',
-      subtitle: 'Galerie des Reflets · Cercle 2 → 3',
+      subtitle: 'Galerie des Reflets · Vers le Troisième Cercle',
       lore: 'Une glace d’obsidienne sans tain protège les talismans déjà fendus mais fissure implacablement ce qui est encore immaculé.',
       choices: [
         {
           id: 'parjure-veil',
           title: 'Voile d’Argent',
           description:
-            'Octroie +10 Gaine protectrice à toutes vos reliques Éveillées (≤ 50 ou Or Kintsugi).',
+            'Enveloppe d’une Gaine protectrice toutes vos reliques Éveillées ou sublimées à l’Or Philosophal.',
           accent: 'ether',
         },
         {
           id: 'parjure-distill',
           title: 'Distillation Noire',
           description:
-            'Ajoute +55 Essence au butin, mais entaille de -15 Intégrité toutes les reliques Scellées (> 50).',
+            'Ajoute +55 Essence au butin, mais entaille toutes vos reliques encore Scellées.',
           accent: 'blood',
         },
         {
           id: 'parjure-balance',
           title: 'Harmonie du Verre',
           description:
-            'Restaure la relique intacte la plus abîmée à 65 Intégrité et ajoute +25 Poudre d’Or.',
+            'Apaise les fissures de votre relique intacte la plus abîmée et ajoute +25 Poudre d’Or.',
           accent: 'gold',
         },
       ],
@@ -208,21 +208,21 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'balance-or-noir',
       circle: 3,
       title: 'La Balance d’Or Noir',
-      subtitle: 'Parvis du Néant · Cercle 3 → 4',
+      subtitle: 'Parvis du Néant · Vers le Quatrième Cercle',
       lore: 'Avant le gardien final, la Balance exige un dernier tribut ou consacre votre relique la plus éprouvée.',
       choices: [
         {
           id: 'balance-respite',
           title: 'Souffle Astral',
           description:
-            'Restaure +4 Cohésion astrale et +15 Intégrité à toutes les reliques intactes.',
+            'Restaure +4 Cohésion astrale et referme les fissures de toutes vos reliques intactes.',
           accent: 'emerald',
         },
         {
           id: 'balance-gild',
-          title: 'Bénédiction Kintsugi',
+          title: 'Bénédiction de Chrysopée',
           description:
-            'Sublime gratuitement en Or Kintsugi votre relique fissurée (≤ 50) la plus abîmée (ou +15 Gaine).',
+            'Sublime gratuitement à l’Or Philosophal votre relique Éveillée la plus abîmée (ou pose une Gaine protectrice).',
           accent: 'gold',
         },
         {
@@ -237,22 +237,22 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
     {
       id: 'forge-eclipse',
       circle: 3,
-      title: 'La Forge de l’Éclipse',
-      subtitle: 'Enclume Solaire Noire · Cercle 3 → 4',
-      lore: 'Un marteau suspendu dans le vide frappe sans bruit : il peut couler l’or pur dans vos brèches ou refondre tous vos débris.',
+      title: 'L’Athanor de l’Éclipse',
+      subtitle: 'Fourneau Solaire Noir · Vers le Quatrième Cercle',
+      lore: 'Une flamme noire suspendue dans le vide brûle sans bruit : elle peut couler l’Or Philosophal dans vos brèches ou refondre tous vos débris.',
       choices: [
         {
           id: 'eclipse-gild-shield',
-          title: 'Double Trempe d’Or',
+          title: 'Double Chrysopée',
           description:
-            'Sublime gratuitement une relique fissurée (≤ 50) en Or Kintsugi ET lui octroie +12 Gaine (ou +18 Gaine).',
+            'Sublime gratuitement une relique Éveillée à l’Or Philosophal ET l’enveloppe d’une Gaine protectrice.',
           accent: 'gold',
         },
         {
           id: 'eclipse-recast',
           title: 'Refonte des Bris',
           description:
-            'Coûte 2 Cohésion (min. 1) et répare toutes les reliques brisées de l’escouade à 50 Intégrité (Éveillées).',
+            'Coûte 2 Cohésion (min. 1) et répare toutes les reliques brisées de l’escouade en état d’Éveil.',
           accent: 'ether',
         },
         {
@@ -268,14 +268,14 @@ export const INTER_CIRCLE_EVENT_POOLS: Record<number, InterCircleEvent[]> = {
       id: 'seuil-oubli',
       circle: 3,
       title: 'Le Seuil de l’Oubli',
-      subtitle: 'Porte du Quatrième Cercle · Cercle 3 → 4',
+      subtitle: 'Seuil Ultime · Vers le Quatrième Cercle',
       lore: 'Au bord du gouffre final, la mémoire du parchemin vacille : embrassez l’Éveil total ou invoquez la grâce des anciens.',
       choices: [
         {
           id: 'seuil-martyr',
           title: 'Serment d’Éveil Total',
           description:
-            'Éveille toutes les reliques saines (> 50) à 48 Intégrité et octroie +12 Gaine à toute l’escouade intacte.',
+            'Entaille et éveille toutes vos reliques encore Scellées, puis enveloppe l’escouade intacte d’une Gaine protectrice.',
           accent: 'ether',
         },
         {
@@ -351,7 +351,7 @@ export function applyInterCircleChoice(
         mintCandidates[0].scars.push({
           id: `evt-soufre-${Date.now()}`,
           label: 'Entaille d’Or',
-          detail: 'Sceau entaillé sur l’Autel du Soufre (Éveil à 50).',
+          detail: 'Sceau entaillé et éveillé sur l’Autel du Soufre.',
           turnOrContext: 'Autel du Soufre',
           kind: 'scarification',
         });
@@ -417,7 +417,7 @@ export function applyInterCircleChoice(
         m.scars.push({
           id: `evt-brasero-${m.instanceId}-${Date.now()}`,
           label: 'Baptême des Braises',
-          detail: 'Sceau éveillé à 50 au Brasero des Pénitents.',
+          detail: 'Sceau éveillé au Brasero des Pénitents.',
           turnOrContext: 'Brasero des Pénitents',
           kind: 'scarification',
         });
@@ -468,7 +468,7 @@ export function applyInterCircleChoice(
         broken.scars.push({
           id: `evt-suture-${Date.now()}`,
           label: 'Suture d’Urgence',
-          detail: 'Réassemblée au Scriptorium Fendu (45 Intégrité).',
+          detail: 'Réassemblée au Scriptorium Fendu (en état d’Éveil).',
           turnOrContext: 'Scriptorium Fendu',
           kind: 'reconstruction',
         });
@@ -498,7 +498,7 @@ export function applyInterCircleChoice(
         broken.scars.push({
           id: `evt-graft-${Date.now()}`,
           label: 'Greffe d’Ivoire',
-          detail: 'Réassemblée à l’Ossuaire des Reliquaires (60 Intégrité).',
+          detail: 'Réassemblée à l’Ossuaire des Reliquaires.',
           turnOrContext: 'Ossuaire des Reliquaires',
           kind: 'reconstruction',
         });
@@ -583,9 +583,9 @@ export function applyInterCircleChoice(
         cracked.integrity = cracked.maxIntegrity;
         cracked.scars.push({
           id: `evt-kintsugi-${Date.now()}`,
-          label: 'Bénédiction Kintsugi',
+          label: 'Bénédiction de Chrysopée',
           detail:
-            'Sublimée sur la Balance d’Or Noir (+1 Flux & Double État).',
+            'Sublimée à l’Or Philosophal sur la Balance d’Or Noir (+1 Flux & Double État).',
           turnOrContext: 'Balance d’Or Noir',
           kind: 'kintsugi',
         });
@@ -615,9 +615,9 @@ export function applyInterCircleChoice(
         cracked.sleeveShield += 12;
         cracked.scars.push({
           id: `evt-eclipse-kintsugi-${Date.now()}`,
-          label: 'Double Trempe d’Or',
-          detail: 'Sublimée et gainée à la Forge de l’Éclipse.',
-          turnOrContext: 'Forge de l’Éclipse',
+          label: 'Double Chrysopée',
+          detail: 'Sublimée à l’Or Philosophal et gainée à l’Athanor de l’Éclipse.',
+          turnOrContext: 'Athanor de l’Éclipse',
           kind: 'kintsugi',
         });
       } else if (intactRelics[0]) {
@@ -637,8 +637,8 @@ export function applyInterCircleChoice(
           b.scars.push({
             id: `evt-recast-${b.instanceId}-${Date.now()}`,
             label: 'Refonte de l’Éclipse',
-            detail: 'Refondue à 50 Intégrité (Éveillée).',
-            turnOrContext: 'Forge de l’Éclipse',
+            detail: 'Refondue en état d’Éveil.',
+            turnOrContext: 'Athanor de l’Éclipse',
             kind: 'reconstruction',
           });
         }
@@ -664,7 +664,7 @@ export function applyInterCircleChoice(
           r.scars.push({
             id: `evt-seuil-${r.instanceId}-${Date.now()}`,
             label: 'Serment d’Éveil Total',
-            detail: 'Éveillée à 48 Intégrité au Seuil de l’Oubli.',
+            detail: 'Éveillée au Seuil de l’Oubli.',
             turnOrContext: 'Seuil de l’Oubli',
             kind: 'scarification',
           });

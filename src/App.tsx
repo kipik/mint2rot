@@ -436,7 +436,7 @@ export function App() {
                 </>
               ) : (
                 <>
-                  <Flame className="h-3.5 w-3.5 text-orange-400" /> Cabinet d’Archives Occultes
+                  <Flame className="h-3.5 w-3.5 text-orange-400" /> Sanctum de Démonologie &amp; d’Alchimie
                 </>
               )}
             </div>
@@ -449,10 +449,10 @@ export function App() {
             </p>
 
             <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-parchment-200">
-              Une carte neuve est une carte bridée. Fissurez vos talismans sur la{' '}
-              <strong className="text-gold-200">Roue Rituelle</strong> pour libérer leur Éveil,
-              anticipez chaque mouvement sans hasard caché, et sublimez vos cicatrices à l’or
-              alchimique dans votre atelier.
+              Vos reliques les plus précieuses cachent leur vrai pouvoir sous la cire. Laissez le combat les fissurer sur le{' '}
+              <strong className="text-gold-200">Pentacle</strong> pour réveiller leur magie interdite,
+              repoussez les gardiens des Enfers, puis rapportez vos trésors meurtris dans le calme de votre{' '}
+              <strong className="text-gold-200">Sanctum</strong>.
             </p>
 
             {/* Equipped Seal pill */}
@@ -487,7 +487,7 @@ export function App() {
                           title={
                             unlocked
                               ? `Pacte ${p.roman} — ${p.name} : ${p.ruleSummary}`
-                              : `Verrouillé (vaincre le Cercle 4 au Pacte ${ALL_PACT_PROFILES[p.level - 1]?.roman})`
+                              : `Verrouillé (triompher du Quatrième Cercle au Pacte ${ALL_PACT_PROFILES[p.level - 1]?.roman})`
                           }
                           className={`inline-flex h-6 min-w-[26px] items-center justify-center rounded border px-1.5 font-mono text-[10.5px] font-bold transition ${
                             selected
@@ -533,7 +533,7 @@ export function App() {
                     className="flex items-center justify-center gap-2 rounded-xl border border-gold-500/45 bg-obsidian-850 px-5 py-3.5 font-display text-sm font-bold tracking-wider text-parchment-100 transition hover:border-gold-300 cursor-pointer"
                   >
                     <Hammer className="h-4 w-4 text-gold-300" />
-                    Atelier d’Orfèvrerie
+                    Entrer au Sanctum
                   </button>
 
                   <button
@@ -563,7 +563,7 @@ export function App() {
                     className="flex items-center justify-center gap-2 rounded-xl border border-gold-500/45 bg-obsidian-850 px-6 py-3.5 font-display text-sm font-bold tracking-wider text-parchment-100 transition hover:border-gold-300 cursor-pointer"
                   >
                     <Hammer className="h-4 w-4 text-gold-300" />
-                    Atelier d’Orfèvrerie
+                    Entrer au Sanctum
                   </button>
                 </>
               )}

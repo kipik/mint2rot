@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
-import { X, BookOpen, GraduationCap } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Flame,
+  GraduationCap,
+  Heart,
+  Shield,
+  Skull,
+  Sparkles,
+  Swords,
+  X,
+  Zap,
+} from 'lucide-react';
 import { ELEMENTS } from '../engine/elements';
 import { getOrderedKeywords } from '../engine/keywords';
 import { ALL_PACT_PROFILES } from '../engine/pacts';
 import { ALL_SEALS_ORDERED } from '../engine/seals';
 import { ElementIcon } from './RelicCard';
-import { ResourceIcon } from './ResourceIcon';
+import { KeywordIcon, ResourceIcon } from './ResourceIcon';
 
 interface RulesModalProps {
   open: boolean;
@@ -30,7 +42,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
           <div className="flex items-center gap-2.5">
             <BookOpen className="h-5 w-5 text-gold-300" />
             <h2 className="font-display text-lg font-bold tracking-wide text-parchment-100">
-              Codex du Démonologiste
+              Codex &amp; Guide Visuel
             </h2>
           </div>
           <div className="flex items-center gap-2">
@@ -60,11 +72,11 @@ export const RulesModal: React.FC<RulesModalProps> = ({
         <div className="flex flex-wrap gap-1 border-b border-obsidian-700 bg-obsidian-950/60 px-5 pt-2.5">
           {(
             [
-              ['wheel', 'La Roue Rituelle'],
-              ['wear', 'Usure & Éveil'],
-              ['keywords', 'Mots-Clés'],
-              ['elements', 'Résonances'],
-              ['workshop', 'Atelier & Draft'],
+              ['wheel', 'Pentacle & Lexique'],
+              ['wear', 'Cycle Scellée → Éveil'],
+              ['keywords', 'Mots-Clés Illustrés'],
+              ['elements', 'Affinités'],
+              ['workshop', 'Sanctum & Butin'],
               ['pacts', 'Sceaux & Pactes'],
             ] as const
           ).map(([id, label]) => (
@@ -86,28 +98,66 @@ export const RulesModal: React.FC<RulesModalProps> = ({
         <div className="overflow-y-auto p-5 text-sm leading-relaxed text-parchment-200 space-y-4">
           {tab === 'wheel' && (
             <>
+              <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/75 p-3.5 text-xs sm:text-sm text-parchment-100">
+                <strong className="text-gold-200">L’esprit du jeu :</strong> vous affrontez les gardiens des Enfers autour d’un Pentacle en y plaçant vos reliques. Plus vos reliques s’usent et se fissurent au fil des tours, plus leur pouvoir secret s’éveille — à vous de frapper fort sans les laisser se briser au mauvais moment, puis de décider quand remonter mettre votre butin à l’abri au Sanctum.
+              </div>
+
+              {/* Visual Glossary of the 4 Core Terms */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                <div className="rounded-lg border border-gold-500/30 bg-obsidian-950/80 p-2.5">
+                  <div className="flex items-center gap-1.5 font-display font-bold text-gold-200">
+                    <Heart className="h-3.5 w-3.5 text-gold-300" /> Cohésion
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-parchment-300">
+                    Vos <strong>points de Vie</strong> (et ceux du Démon).
+                  </p>
+                </div>
+                <div className="rounded-lg border border-sky-500/30 bg-obsidian-950/80 p-2.5">
+                  <div className="flex items-center gap-1.5 font-display font-bold text-sky-200">
+                    <Shield className="h-3.5 w-3.5 text-sky-300" /> Gaine
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-parchment-300">
+                    <strong>Bouclier</strong> qui absorbe l’usure avant la relique.
+                  </p>
+                </div>
+                <div className="rounded-lg border border-purple-500/30 bg-obsidian-950/80 p-2.5">
+                  <div className="flex items-center gap-1.5 font-display font-bold text-purple-200">
+                    <Skull className="h-3.5 w-3.5 text-purple-300" /> Souillure
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-parchment-300">
+                    <strong>Corruption</strong> qui ronge la relique chaque tour actif.
+                  </p>
+                </div>
+                <div className="rounded-lg border border-blood-500/30 bg-obsidian-950/80 p-2.5">
+                  <div className="flex items-center gap-1.5 font-display font-bold text-rose-200">
+                    <Swords className="h-3.5 w-3.5 text-blood-400" /> Friction
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-parchment-300">
+                    <strong>Choc face-à-face</strong> contre un ennemi (lourde usure).
+                  </p>
+                </div>
+              </div>
+
               <p>
-                Un duel se joue sur une <strong className="text-gold-200">Roue Rituelle</strong> à double anneau :
-                <strong> 5 sommets extérieurs (E1–E5)</strong> où se posent vos reliques et celles du démon, et{' '}
-                <strong>5 points intérieurs (I1–I5)</strong> à conquérir.
+                Un duel d’invocation se joue sur un <strong className="text-gold-200">Grand Pentacle</strong> à double cercle :
+                <strong> 5 pointes extérieures (E1–E5)</strong> où se posent vos reliques, et{' '}
+                <strong>5 foyers intérieurs (I1–I5)</strong> à conquérir.
               </p>
-              <ul className="list-disc pl-5 space-y-1.5">
+              <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
                 <li>
-                  Chaque sommet extérieur <strong>E</strong> envoie un flux <strong>Antihoraire (◄)</strong> et un flux{' '}
-                  <strong>Horaire (►)</strong> vers les deux points intérieurs qui lui font face.
+                  Vous disposez de <strong className="text-gold-200">3 Rites par tour</strong> pour poser, déplacer, mettre en veille, scarifier ou replier vos reliques. Chaque relique en <strong>E</strong> envoie son Flux <strong>◄ (Antihoraire)</strong> et{' '}
+                  <strong>► (Horaire)</strong> vers les 2 foyers qui lui font face (<strong className="text-gold-200">✦3 vs 2☠</strong> compare votre Flux à celui du Démon).
                 </li>
                 <li>
-                  Chaque point intérieur possède une jauge de <strong>-3 à +3</strong>. À <strong>+2 ou plus</strong>, vous
-                  dominez le point ; à <strong>-2 ou moins</strong>, le démon le domine.
+                  Chaque territoire a une jauge de <strong>-3 à +3</strong>. À <strong className="text-gold-200">+2 ou +3</strong>, il est{' '}
+                  <strong>conquis (★)</strong> et retire <strong>1 Cohésion (Vie)</strong> au Démon chaque tour.
                 </li>
                 <li>
-                  En fin de tour, chaque point dominé inflige <strong>1 dégât de Cohésion astrale</strong> à l’adversaire.
-                  Dominer <strong>3 points ou plus</strong> déclenche la <strong>Résonance du Pentacle (+1 ou +2 dégâts)</strong>.
+                  Conquérir <strong>3 territoires ou plus</strong> illumine l’étoile centrale : c’est la{' '}
+                  <strong className="text-gold-200">Résonance du Pentacle (+1 ou +2 dégâts bonus)</strong> !
                 </li>
                 <li>
-                  <strong>Zéro hasard caché &amp; Annulation libre :</strong> tant que le tour n’est pas résolu, vous pouvez{' '}
-                  <strong>Annuler</strong> vos actions (`Z` / `Ctrl+Z`) ou réinitialiser le tour pour expérimenter vos placements.
-                  Touches `1–6` pour sélectionner vos cartes du Grimoire, `Échap` pour désélectionner.
+                  <strong>100 % lisible &amp; sans hasard :</strong> survolez une pointe pour voir directement les bonus/malus d’affinité et le résultat exact du tour. Touche `Z` pour annuler une action, `1–6` pour choisir une relique du Reliquaire.
                 </li>
               </ul>
             </>
@@ -115,36 +165,68 @@ export const RulesModal: React.FC<RulesModalProps> = ({
 
           {tab === 'wear' && (
             <>
-              <p>
-                Une carte neuve (<em>Mint</em>) a ses sceaux intacts et reste bridée. Elle ne libère son vrai pouvoir qu’en
-                se fissurant jusqu’à <strong className="text-orange-300">50 d’Intégrité ou moins (Éveil)</strong>.
-              </p>
+              {/* Visual Lifecycle Flowchart */}
+              <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/85 p-3.5">
+                <div className="mb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-gold-300">
+                  Le Cycle de Vie d’une Relique
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+                  <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/45 p-2.5">
+                    <div className="font-mono font-bold text-emerald-300">
+                      1. SCELLÉE
+                    </div>
+                    <p className="mt-1 text-[11px] text-parchment-200">
+                      Sceau de cire intact : la relique est bridée, seule sa capacité <strong>Scellée</strong> (soutien, défense, butin) est active.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-orange-500/50 bg-orange-950/45 p-2.5">
+                    <div className="flex items-center gap-1 font-mono font-bold text-orange-300">
+                      <Flame className="h-3.5 w-3.5" /> 2. ÉVEILLÉE
+                    </div>
+                    <p className="mt-1 text-[11px] text-parchment-200">
+                      Le sceau se fissure ! Gagne <strong>+Flux / Relais</strong>, active sa capacité d’<strong>Éveil</strong> et peut recevoir la <strong>Chrysopée</strong>.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-blood-500/50 bg-blood-900/40 p-2.5">
+                    <div className="flex items-center gap-1 font-mono font-bold text-rose-300">
+                      <Zap className="h-3.5 w-3.5" /> 3. RUPTURE
+                    </div>
+                    <p className="mt-1 text-[11px] text-parchment-200">
+                      La relique se brise en déclenchant son effet explosif de <strong>Rupture</strong> et laisse <strong>1 Fragment</strong>.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-gold-400/45 bg-gold-500/15 px-3 py-2 text-xs text-gold-100">
+                  <Sparkles className="h-4 w-4 shrink-0 text-gold-300" />
+                  <span>
+                    <strong>Chrysopée — Or Philosophal (Or✦) :</strong> sur l’Athanor du Sanctum, sublimer une relique Éveillée referme ses fissures et garde <strong>Scellée + Éveil actifs en même temps</strong> !
+                  </span>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <div className="rounded-lg border border-obsidian-700 bg-obsidian-950/60 p-3">
-                  <div className="font-display font-bold text-emerald-300">Maintien vs Pression</div>
+                  <div className="font-display font-bold text-emerald-300">Calme (Maintien) vs Combat (Pression)</div>
                   <p className="mt-1 text-parchment-300">
-                    Garder un point déjà conquis et non menacé ne coûte <strong>0 usure</strong>. Pousser ou contester
-                    coûte <strong>8 d’usure</strong>.
+                    Alimenter uniquement des territoires déjà conquis et sans ennemi ne cause <strong>aucune usure</strong>. Pousser ou contester <strong>use la relique</strong>.
                   </p>
                 </div>
                 <div className="rounded-lg border border-obsidian-700 bg-obsidian-950/60 p-3">
-                  <div className="font-display font-bold text-blood-400">Friction Face-à-Face</div>
+                  <div className="font-display font-bold text-blood-400">Choc face-à-face (Friction)</div>
                   <p className="mt-1 text-parchment-300">
-                    Occuper le même sommet qu’une relique ennemie inflige <strong>+10 d’usure</strong> supplémentaire.
+                    Être posé en face d’une relique ennemie provoque une <strong>lourde usure</strong>, mais active les effets de Choc (<em>Siphon, Miroir, Alchimie</em>).
                   </p>
                 </div>
                 <div className="rounded-lg border border-obsidian-700 bg-obsidian-950/60 p-3">
-                  <div className="font-display font-bold text-orange-300">Scarifier (1 PA)</div>
+                  <div className="font-display font-bold text-orange-300">Scarifier → Ultime (1 Rite)</div>
                   <p className="mt-1 text-parchment-300">
-                    Au-dessus de 50 : force l’Éveil à 50. À 50 ou moins : déclenche une{' '}
-                    <strong>Ultime Canalisation (+3 Flux)</strong> mais brise la carte en fin de tour.
+                    Sur une relique Scellée : entaille le sceau pour provoquer son <strong>Éveil immédiat</strong>. Sur une relique déjà Éveillée : lance l’<strong>Ultime Sacrifice (+3 Flux puis Bris)</strong>.
                   </p>
                 </div>
                 <div className="rounded-lg border border-obsidian-700 bg-obsidian-950/60 p-3">
-                  <div className="font-display font-bold text-sky-300">Veille &amp; Repli (1 PA)</div>
+                  <div className="font-display font-bold text-sky-300">Mettre en Veille &amp; Replier (1 Rite)</div>
                   <p className="mt-1 text-parchment-300">
-                    La <strong>Veille</strong> suspend flux et usure. Le <strong>Repli</strong> renvoie la relique au
-                    Grimoire (1 tour de récupération).
+                    La <strong>Veille</strong> protège sur place (0 Flux, préservée). Le <strong>Repli</strong> range la relique dans le Reliquaire (1 tour de repos).
                   </p>
                 </div>
               </div>
@@ -153,37 +235,30 @@ export const RulesModal: React.FC<RulesModalProps> = ({
 
           {tab === 'keywords' && (
             <>
-              <div className="rounded-lg border border-gold-500/35 bg-obsidian-950/70 p-3 text-xs space-y-1">
-                <p>
-                  <strong className="text-emerald-300">Face Mint (&gt; 50) :</strong> capacité scellée de préparation, soutien ou économie.
-                </p>
-                <p>
-                  <strong className="text-orange-300">Face Éveil (≤ 50) :</strong> remplace la face Mint lorsque le sceau se fissure.
-                </p>
-                <p>
-                  <strong className="text-gold-200">Double État Kintsugi (Or &gt; 50) :</strong> l’or scelle la faille sans l’étouffer — les deux faces sont actives en même temps !
-                </p>
-                <p>
-                  <strong className="text-blood-400">Rupture :</strong> effet explosif déclenché au tour exact où la relique se brise.
-                </p>
-              </div>
+              <p className="text-xs text-parchment-300">
+                Chaque capacité porte une icône selon son rôle. Sur le Pentacle, les synergies entre reliques voisines (<em>Égide, Symbiose, Osmose, Purge</em>) sont reliées par des <strong>arcs lumineux</strong>.
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 {getOrderedKeywords().map((kw) => (
                   <div
                     key={kw.id}
-                    className="rounded-lg border border-obsidian-700 bg-obsidian-950/60 p-2.5"
+                    className="rounded-lg border border-obsidian-700 bg-obsidian-950/65 p-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${kw.accentClass}`}>
+                      <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${kw.accentClass}`}>
+                        <KeywordIcon keyword={kw.id} className="w-3 h-3" />
                         {kw.name}
                       </span>
                       {kw.enemyShared && (
                         <span className="font-mono text-[9.5px] text-rose-300/80">
-                          Partagé Démon
+                          Aussi côté Démon
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-parchment-300 leading-snug">
+                    <div className="mt-1 font-semibold text-gold-200">
+                      {kw.plainHint}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-parchment-300 leading-snug">
                       {kw.codexDescription}
                     </p>
                   </div>
@@ -194,74 +269,121 @@ export const RulesModal: React.FC<RulesModalProps> = ({
 
           {tab === 'elements' && (
             <>
-              <p>
-                Les 5 points intérieurs portent chacun un élément fixe (<strong>I1 Feu · I2 Air · I3 Eau · I4 Terre · I5 Éther</strong>).
+              <p className="text-xs sm:text-sm">
+                Retenez simplement <strong>2 couples d’alliés</strong> et <strong>2 oppositions</strong> (affichés automatiquement sur le Pentacle quand vous survolez une pointe) :
               </p>
-              <div className="space-y-2">
-                {Object.values(ELEMENTS).map((el) => (
-                  <div
-                    key={el.id}
-                    className="flex items-center justify-between rounded-lg border border-obsidian-700 bg-obsidian-950/60 px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span style={{ color: el.color }}>
-                        <ElementIcon element={el.id} />
-                      </span>
-                      <strong style={{ color: el.color }}>{el.label}</strong>
-                    </div>
-                    <span className="text-xs text-parchment-300">{el.summary}</span>
+
+              {/* Visual Pair Diagram */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 space-y-2">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    Couples Alliés (+1 Flux)
                   </div>
-                ))}
+                  <div className="flex items-center justify-between rounded-lg bg-obsidian-950/80 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.feu.color }}>
+                      <ElementIcon element="feu" /> Feu
+                    </span>
+                    <span className="font-mono text-emerald-300">◄ Alliés ►</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.air.color }}>
+                      <ElementIcon element="air" /> Air
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-obsidian-950/80 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.eau.color }}>
+                      <ElementIcon element="eau" /> Eau
+                    </span>
+                    <span className="font-mono text-emerald-300">◄ Alliés ►</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.terre.color }}>
+                      <ElementIcon element="terre" /> Terre
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-emerald-200/90">
+                    ✦ Si l’élément est <strong>identique</strong> au territoire (ex. Feu sur I1 Feu) : <strong>+1 Flux &amp; allège l’usure</strong> !
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-blood-500/40 bg-blood-900/20 p-3 space-y-2">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                    Oppositions (-1 Flux · use davantage)
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-obsidian-950/80 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.feu.color }}>
+                      <ElementIcon element="feu" /> Feu
+                    </span>
+                    <span className="font-mono text-rose-300">⚡ Opposés ⚡</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.eau.color }}>
+                      <ElementIcon element="eau" /> Eau
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-obsidian-950/80 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.air.color }}>
+                      <ElementIcon element="air" /> Air
+                    </span>
+                    <span className="font-mono text-rose-300">⚡ Opposés ⚡</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: ELEMENTS.terre.color }}>
+                      <ElementIcon element="terre" /> Terre
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-parchment-300">
+                    <em>Perce-Sceau</em> annule ce malus ; <em>Transmutation</em> le transforme en bonus (+1 Flux) !
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-parchment-300">
-                <strong>Affinité amicale :</strong> +1 Flux (et -2 usure si élément identique).{' '}
-                <strong>Opposition :</strong> -1 Flux et +3 usure.
-              </p>
+
+              <div className="flex items-center justify-between rounded-xl border border-ether-500/40 bg-ether-900/25 px-3.5 py-2.5 text-xs">
+                <span className="inline-flex items-center gap-2 font-bold" style={{ color: ELEMENTS.ether.color }}>
+                  <ElementIcon element="ether" /> Éther (I5)
+                </span>
+                <span className="text-parchment-200">
+                  Neutre avec tous les éléments (aucune opposition) · Gagne <strong>+1 Flux partout une fois Éveillé</strong>.
+                </span>
+              </div>
             </>
           )}
 
           {tab === 'workshop' && (
             <>
-              <p>
-                Après chaque victoire dans un Cercle des Enfers, vous choisissez{' '}
-                <strong className="text-emerald-300">1 Relique parmi 3</strong> (ou un{' '}
-                <strong className="text-gold-200">Tribut d’Orfèvre</strong> en ressources), traversez un{' '}
-                <strong className="text-gold-300">Sanctuaire de Passage</strong>, puis décidez entre{' '}
-                <strong className="text-gold-200">S’extraire</strong> ou{' '}
-                <strong className="text-blood-400">Descendre</strong>.
-              </p>
-              <ul className="list-disc pl-5 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3 font-mono text-[11px] text-gold-200">
+                <span>Duel gagné</span>
+                <ArrowRight className="h-3.5 w-3.5 text-parchment-500" />
+                <span className="text-emerald-300">1 Relique parmi 3</span>
+                <ArrowRight className="h-3.5 w-3.5 text-parchment-500" />
+                <span className="text-ether-300">Sanctuaire</span>
+                <ArrowRight className="h-3.5 w-3.5 text-parchment-500" />
+                <span className="text-amber-300">S’extraire ou Descendre</span>
+              </div>
+
+              <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
                 <li>
-                  <strong className="inline-flex items-center gap-1">
+                  <strong className="inline-flex items-center gap-1 text-emerald-300">
                     Purifier (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> Essence) :
                   </strong>{' '}
-                  retire la Souillure et restaure +25 Intégrité.
+                  dissipe toute la Souillure et referme les fissures.
                 </li>
                 <li>
-                  <strong className="inline-flex items-center gap-1">
+                  <strong className="inline-flex items-center gap-1 text-sky-300">
                     Gainer (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> Essence) :
                   </strong>{' '}
-                  ajoute un bouclier de 15 points absorbant la première usure.
+                  enveloppe la relique d’une Gaine protectrice qui absorbe la prochaine usure en duel.
                 </li>
                 <li>
-                  <strong className="inline-flex items-center gap-1">
-                    Sublimation Kintsugi (<ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" /> Poudre d’Or) :
+                  <strong className="inline-flex items-center gap-1 text-gold-300">
+                    Chrysopée — Or Philosophal (<ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" /> Poudre d’Or) :
                   </strong>{' '}
-                  sur une relique fissurée (≤ 50), coule de l’or dans ses failles pour figer un{' '}
-                  <strong>+1 Flux permanent</strong> et activer le{' '}
-                  <strong>Double État (Mint + Éveil)</strong>, au prix d’une structure plus rigide (+3 usure).
+                  sur une relique Éveillée, coule l’Or Philosophal dans ses failles : referme ses fissures, donne{' '}
+                  <strong>+1 Flux permanent</strong> et active <strong>Scellée + Éveil en même temps</strong> (structure plus rigide).
                 </li>
                 <li>
-                  <strong className="inline-flex items-center gap-1">
-                    Reconstruire (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="fragments" className="w-3.5 h-3.5" />) :
+                  <strong className="inline-flex items-center gap-1 text-amber-300">
+                    Réparer (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="fragments" className="w-3.5 h-3.5" />) :
                   </strong>{' '}
-                  répare une relique brisée en réduisant son intégrité maximale.
+                  recompose sur l’Athanor une relique brisée grâce à un Fragment (structure plus fragile).
                 </li>
                 <li>
-                  <strong className="inline-flex items-center gap-1">
-                    Plans de Forge (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" />) :
+                  <strong className="inline-flex items-center gap-1 text-ether-300">
+                    Formules d’Athanor (<ResourceIcon kind="essence" className="w-3.5 h-3.5" /> + <ResourceIcon kind="goldPowder" className="w-3.5 h-3.5" />) :
                   </strong>{' '}
-                  choisissez et façonnez à l’Atelier <strong>1 relique parmi 3 plans</strong>.
+                  transmute une nouvelle relique au choix parmi 3 formules hermétiques.
                 </li>
               </ul>
             </>
@@ -274,7 +396,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({
                   Les 6 Sceaux Majeurs du Démonologiste
                 </h3>
                 <p className="mt-1 text-xs text-parchment-300">
-                  Débloqués via les <strong>Hauts Faits Occultes</strong>, vous en équipez un par expédition :
+                  Bonus passif global choisi avant de partir en expédition (débloqués via les Hauts Faits) :
                 </p>
                 <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-xs">
                   {ALL_SEALS_ORDERED.map((s) => (
@@ -295,10 +417,10 @@ export const RulesModal: React.FC<RulesModalProps> = ({
 
               <div>
                 <h3 className="font-display text-xs font-bold uppercase tracking-wider text-rose-300">
-                  Serments d’Abîme (Pactes I à V) &amp; Présage Astral
+                  Serments d’Abîme (Pactes I à V) &amp; Présage des 4 Cercles
                 </h3>
                 <p className="mt-1 text-xs text-parchment-300">
-                  Chaque Cercle possède 2 Démons alternatifs annoncés par le <strong>Présage de la Descente</strong>. Triompher du Cercle 4 débloque les Pactes cumulatifs :
+                  Chaque Cercle possède 2 Démons alternatifs visibles dans le <strong>Présage</strong> au Sanctum. Triompher du Quatrième Cercle débloque les niveaux de difficulté Pacte I à V :
                 </p>
                 <div className="mt-2 space-y-1.5 text-xs">
                   {ALL_PACT_PROFILES.slice(1).map((p) => (

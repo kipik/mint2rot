@@ -12,7 +12,11 @@ import {
   Trophy,
 } from 'lucide-react';
 import { DEMON_ART } from '../assets/artwork';
-import { ALL_DEMONS_ORDERED, getExpeditionDemons } from '../engine/demons';
+import {
+  ALL_DEMONS_ORDERED,
+  formatCircleName,
+  getExpeditionDemons,
+} from '../engine/demons';
 import {
   getPactProfile,
   scaleDemonCohesionForPact,
@@ -70,7 +74,7 @@ export const BinderScreen: React.FC = () => {
             onClick={() => setScreen('workshop')}
             className="flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-850 px-3 py-2 text-xs font-semibold text-parchment-200 hover:border-gold-400/50 cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" /> Atelier
+            <ArrowLeft className="h-4 w-4" /> Sanctum
           </button>
           <div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-gold-300">
@@ -78,7 +82,7 @@ export const BinderScreen: React.FC = () => {
               {RELIC_TEMPLATES.length} Modèles découverts
             </span>
             <h1 className="font-display text-xl font-bold text-parchment-50">
-              Classeur, Bestiaire &amp; Sceaux du Démonologiste
+              Archives, Bestiaire &amp; Sceaux du Démonologiste
             </h1>
           </div>
         </div>
@@ -155,7 +159,7 @@ export const BinderScreen: React.FC = () => {
             <div className="flex items-center gap-2 rounded-xl border border-blood-500/50 bg-blood-900/30 px-4 py-2.5 text-xs text-parchment-200">
               <ShieldAlert className="h-4 w-4 text-blood-400" />
               Sélectionnez au moins 4 reliques non brisées pour lancer une
-              expédition (ou reconstruisez vos fragments à l’Atelier).
+              expédition (ou recomposez vos fragments sur l’Athanor du Sanctum).
             </div>
           )}
 
@@ -253,7 +257,7 @@ export const BinderScreen: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-blood-400">
-                        <Flame className="h-3 w-3" /> Cercle {demon.circle}
+                        <Flame className="h-3 w-3" /> {formatCircleName(demon.circle)}
                         {inNextPresage && (
                           <span className="ml-1 rounded border border-ether-400/50 bg-ether-900/60 px-1.5 py-0.5 text-[9px] font-bold text-ether-200">
                             PRÉSAGE ACTIF
@@ -422,7 +426,7 @@ export const BinderScreen: React.FC = () => {
           <section className="rounded-xl border border-white/[0.08] bg-obsidian-900/65 p-4">
             <div className="mb-3">
               <span className="font-mono text-[10px] uppercase tracking-widest text-ether-300">
-                Mémoire de l’Atelier ({unlockedAchievements.size}/
+                Mémoire du Sanctum ({unlockedAchievements.size}/
                 {ACHIEVEMENTS.length} accomplis)
               </span>
               <h2 className="font-display text-base font-bold text-parchment-50">

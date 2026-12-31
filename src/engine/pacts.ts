@@ -37,14 +37,14 @@ const INDIVIDUAL_RULES: Record<number, { roman: string; name: string; epithet: s
     roman: 'II',
     name: 'Pression Corrosive',
     epithet: 'Deuxième Serment',
-    rule: 'La Pression active inflige +2 Usure supplémentaire aux reliques alliées.',
+    rule: 'La Pression active use davantage vos reliques.',
     lootBonus: 30,
   },
   3: {
     roman: 'III',
     name: 'Avant-Garde Démoniaque',
     epithet: 'Troisième Serment',
-    rule: 'Dès le Cercle 1, le Démon déploie 2 reliques au Tour 1 (la première déjà Éveillée).',
+    rule: 'Dès le Premier Cercle, le Démon déploie 2 reliques au Tour 1 (la première déjà Éveillée).',
     lootBonus: 45,
   },
   4: {
@@ -58,7 +58,7 @@ const INDIVIDUAL_RULES: Record<number, { roman: string; name: string; epithet: s
     roman: 'V',
     name: 'Éclipse Totale',
     epithet: 'Cinquième Serment',
-    rule: 'La Friction inflige +2 Usure et, dès le Tour 3, le Démon exalte une relique (+1 Flux) chaque tour.',
+    rule: 'La Friction use davantage vos reliques et, dès le Tour 3, le Démon exalte une relique (+1 Flux) chaque tour.',
     lootBonus: 80,
   },
 };

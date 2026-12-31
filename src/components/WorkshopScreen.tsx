@@ -20,7 +20,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEMON_ART, WORKSHOP_BG } from '../assets/artwork';
-import { DEMONS, getExpeditionDemons } from '../engine/demons';
+import {
+  DEMONS,
+  formatCircleName,
+  formatCircleShort,
+  getExpeditionDemons,
+} from '../engine/demons';
 import { ELEMENTS } from '../engine/elements';
 import {
   ALL_PACT_PROFILES,
@@ -151,10 +156,10 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-500/30 bg-obsidian-900/90 px-5 py-3.5 shadow-lg">
           <div>
             <span className="font-mono text-[10px] uppercase tracking-widest text-gold-300">
-              Cabinet de Restauration d’Archives Occultes
+              Demeure Hermétique &amp; Athanor des Sceaux
             </span>
             <h1 className="font-display text-xl font-bold tracking-wide text-parchment-50">
-              Atelier d’Orfèvrerie Alchimique
+              Sanctum du Démonologiste
             </h1>
           </div>
 
@@ -192,7 +197,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
               }`}
             >
               <BookMarked className="h-4 w-4 text-gold-300" />
-              Classeur &amp; Sceaux ({readySquadCount}/6)
+              Archives &amp; Sceaux ({readySquadCount}/6)
             </button>
 
             <button
@@ -289,7 +294,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                 return (
                   <div
                     key={demon.id}
-                    title={`Cercle ${demon.circle} · ${demon.name} (Cohésion ${scaleDemonCohesionForPact(demon.maxCohesion, activePact.level)}) — ${demon.transgressionName} : ${demon.transgressionSummary}`}
+                    title={`${formatCircleName(demon.circle)} · ${demon.name} (Cohésion ${scaleDemonCohesionForPact(demon.maxCohesion, activePact.level)}) — ${demon.transgressionName} : ${demon.transgressionSummary}`}
                     className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-obsidian-950/80 p-1.5 transition hover:border-blood-400/50"
                   >
                     <img
@@ -299,7 +304,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1 font-mono text-[9px] text-blood-400">
-                        <span>C{demon.circle}</span>
+                        <span>{formatCircleShort(demon.circle)}</span>
                         {!defeated && (
                           <span className="rounded bg-ether-900/80 px-1 text-[7.5px] font-bold text-ether-200">
                             NEW
@@ -441,7 +446,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                 Vos Reliques ({allRelics.length})
               </h2>
               <span className="text-xs text-parchment-500">
-                Cliquez sur un talisman pour le poser sur l’établi
+                Cliquez sur un talisman pour le déposer sur l’Athanor
               </span>
             </div>
 
@@ -506,7 +511,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                               className="w-3 h-3"
                             />
                           </span>
-                          Sur l’Établi · {selectedMeta.label}
+                          Sur l’Athanor · {selectedMeta.label}
                         </span>
                         <h2 className="truncate font-display text-lg font-bold text-parchment-50">
                           {selectedRelic.name}
@@ -516,9 +521,12 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
 
                     <div className="flex shrink-0 items-center gap-1">
                       {selectedRelic.sleeved && (
-                        <span className="inline-flex items-center gap-0.5 rounded border border-sky-500/40 bg-sky-950/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                        <span
+                          className="inline-flex items-center gap-1 rounded border border-sky-500/40 bg-sky-950/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300"
+                          title="Gaine protectrice active : absorbe la prochaine usure"
+                        >
                           <Shield className="w-3 h-3" />
-                          {selectedRelic.sleeveShield}
+                          Gaine
                         </span>
                       )}
                       {selectedRelic.taint > 0 && (
@@ -529,7 +537,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                       )}
                       {selectedRelic.gilded && (
                         <span className="rounded border border-gold-400/50 bg-gold-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-gold-300">
-                          {selectedDouble ? 'OR · DOUBLE' : 'OR'}
+                          {selectedDouble ? 'OR PHILOSOPHAL✦' : 'OR PHILOSOPHAL'}
                         </span>
                       )}
                     </div>
@@ -543,7 +551,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                   <div className="mt-2.5 grid grid-cols-12 items-center gap-2.5">
                     <div
                       className="col-span-5 flex items-center justify-between rounded bg-obsidian-900 px-2.5 py-1 border border-white/[0.06] font-mono text-xs"
-                      title={`À l’Éveil (≤ 50) : ${selectedRelic.awakenedBonus.description}`}
+                      title={`À l’Éveil : ${selectedRelic.awakenedBonus.description}`}
                     >
                       <span className="text-parchment-400">
                         ◄ <strong className="text-parchment-50">{effCCW}</strong>
@@ -564,30 +572,34 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         <span className="uppercase text-parchment-400">
                           {selectedIntState === 'rupture'
                             ? 'Brisée'
-                            : selectedAwakened
-                              ? 'Éveillée'
-                              : selectedIntState === 'fragilise'
-                                ? 'Fragilisée'
-                                : 'Mint'}
-                        </span>
-                        <span className="font-bold text-parchment-100">
-                          {selectedRelic.integrity}/{selectedRelic.maxIntegrity}
+                            : selectedIntState === 'critique'
+                              ? 'Critique'
+                              : selectedAwakened
+                                ? 'Éveillée'
+                                : selectedIntState === 'fragilise'
+                                  ? 'Fragilisée'
+                                  : 'Scellée'}
                         </span>
                       </div>
-                      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-obsidian-900">
+                      <div className="relative h-2 w-full overflow-hidden rounded-full bg-obsidian-900 border border-white/[0.06]">
                         <div
-                          className="absolute top-0 bottom-0 z-20 w-px bg-gold-300/70"
+                          className="absolute top-0 bottom-0 z-20 w-0.5 bg-orange-300/90"
                           style={{
-                            left: `${(50 / selectedRelic.maxIntegrity) * 100}%`,
+                            left: `${Math.max(2, Math.min(98, (50 / Math.max(1, selectedRelic.maxIntegrity)) * 100))}%`,
                           }}
+                          title="Seuil d’Éveil"
                         />
                         <div
                           className={`h-full transition-all ${
                             selectedRelic.broken
                               ? 'bg-zinc-600'
-                              : selectedAwakened
-                                ? 'bg-orange-500'
-                                : 'bg-emerald-500'
+                              : selectedIntState === 'critique'
+                                ? 'bg-blood-400'
+                                : selectedAwakened
+                                  ? 'bg-orange-500'
+                                  : selectedIntState === 'fragilise'
+                                    ? 'bg-amber-400'
+                                    : 'bg-emerald-500'
                           }`}
                           style={{
                             width: `${Math.max(
@@ -605,14 +617,58 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                     </div>
                   </div>
 
-                  {/* Hoverable Ability Pills */}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {/* Visual Relic Lifecycle Strip */}
+                  <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-lg border border-white/[0.06] bg-obsidian-900/90 p-1 font-mono text-[9px] text-center">
+                    <div
+                      className={`rounded px-1 py-1 transition ${
+                        !selectedRelic.broken && !selectedAwakened && !selectedDouble
+                          ? 'border border-emerald-500/50 bg-emerald-950/80 font-bold text-emerald-200'
+                          : 'text-parchment-500'
+                      }`}
+                      title="Sceau de cire intact : seule la face Scellée est active"
+                    >
+                      1. Scellée
+                    </div>
+                    <div
+                      className={`rounded px-1 py-1 transition ${
+                        !selectedRelic.broken && selectedAwakened && !selectedRelic.gilded
+                          ? 'border border-orange-500/60 bg-orange-950/80 font-bold text-orange-200'
+                          : 'text-parchment-500'
+                      }`}
+                      title="Sceau fissuré : bonus de Flux, Relais et face Éveillée actifs (prête pour la Chrysopée !)"
+                    >
+                      2. Éveillée
+                    </div>
+                    <div
+                      className={`rounded px-1 py-1 transition ${
+                        selectedRelic.gilded && !selectedRelic.broken
+                          ? 'border border-gold-400/60 bg-gold-500/20 font-bold text-gold-200'
+                          : 'text-parchment-500'
+                      }`}
+                      title="Chrysopée (Or Philosophal) : +1 Flux et les 2 états (Scellée + Éveil) actifs ensemble !"
+                    >
+                      ✦ Chrysopée
+                    </div>
+                    <div
+                      className={`rounded px-1 py-1 transition ${
+                        selectedRelic.broken
+                          ? 'border border-blood-500/60 bg-blood-900/60 font-bold text-rose-200'
+                          : 'text-parchment-500'
+                      }`}
+                      title="Brisée au combat : déclenche sa Rupture et laisse 1 Fragment pour être recomposée ici"
+                    >
+                      Brisée
+                    </div>
+                  </div>
+
+                  {/* Readable Expanded Ability Rows */}
+                  <div className="mt-2.5 flex flex-col gap-1">
                     {selectedRelic.abilities.mint && (
                       <AbilityPill
                         ability={selectedRelic.abilities.mint}
                         phase="mint"
                         active={isMintFaceActive(selectedRelic)}
-                        prefixLabel="Mint"
+                        expanded
                       />
                     )}
                     {selectedRelic.abilities.awakened && (
@@ -620,16 +676,16 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         ability={selectedRelic.abilities.awakened}
                         phase="awakened"
                         active={isAwakenedFaceActive(selectedRelic)}
-                        prefixLabel="Éveil"
                         doubleState={selectedDouble}
                         extraNote={selectedRelic.awakenedBonus.description}
+                        expanded
                       />
                     )}
                     {selectedRelic.abilities.rupture && (
                       <AbilityPill
                         ability={selectedRelic.abilities.rupture}
                         phase="rupture"
-                        prefixLabel="Rupture"
+                        expanded
                       />
                     )}
                   </div>
@@ -664,7 +720,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         />
                       </div>
                       <p className="mt-1 text-[10.5px] text-parchment-300">
-                        -Souillure &amp; +25 Intégrité.
+                        Dissipe la Souillure &amp; referme les fissures.
                       </p>
                     </button>
 
@@ -695,7 +751,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         />
                       </div>
                       <p className="mt-1 text-[10.5px] text-parchment-300">
-                        Bouclier 15 pts d’usure.
+                        Enveloppe d’une Gaine protectrice.
                       </p>
                     </button>
 
@@ -737,16 +793,16 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         </span>
                       </div>
                       <p className="mt-1 text-[10.5px] text-parchment-300">
-                        Restaure brisée (-10 max).
+                        Recompose une brisée (fragilisée).
                       </p>
                     </button>
                   </div>
                 </div>
 
-                {/* Group 2: Alchimie & Forge (with 1-of-3 Blueprint Selection) */}
+                {/* Group 2: Chrysopée & Athanor (with 1-of-3 Formula Selection) */}
                 <div>
                   <div className="mb-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-gold-300/90">
-                    Alchimie &amp; Forge
+                    Chrysopée &amp; Athanor
                   </div>
                   <div className="flex flex-col gap-2">
                     <button
@@ -767,7 +823,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                     >
                       <div className="flex w-full items-center justify-between font-display text-xs font-bold text-gold-200">
                         <span className="flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5" /> Sublimer (Kintsugi)
+                          <Sparkles className="w-3.5 h-3.5" /> Sublimer à l’Or Philosophal
                         </span>
                         <ResourceAmount
                           kind="goldPowder"
@@ -776,9 +832,8 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                         />
                       </div>
                       <p className="mt-1 text-[11px] text-parchment-300">
-                        Requiert Intégrité ≤ 50. +1 Flux,{' '}
-                        <strong>Double État (Mint + Éveil)</strong>, +3 usure
-                        rigide.
+                        Chrysopée sur relique <strong>Éveillée</strong> : restaure, +1 Flux permanent et{' '}
+                        <strong className="text-gold-200">active Scellée + Éveil ensemble</strong> (structure rigidifiée).
                       </p>
                     </button>
 
@@ -786,7 +841,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                       <div className="rounded-xl border border-ether-500/40 bg-ether-900/15 p-2.5">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-display font-bold text-ether-300">
-                            Plans de Forge (1 parmi {forgeChoices.length})
+                            Formules d’Athanor (1 parmi {forgeChoices.length})
                           </span>
                           <span className="flex items-center gap-2 font-mono text-[10.5px]">
                             <ResourceAmount
@@ -853,29 +908,29 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           })}
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                        <div className="mt-2 flex flex-col gap-1">
                           {selectedForgeTemplate.abilities.mint && (
                             <AbilityPill
                               ability={selectedForgeTemplate.abilities.mint}
                               phase="mint"
-                              prefixLabel="M"
+                              expanded
                             />
                           )}
                           {selectedForgeTemplate.abilities.awakened && (
                             <AbilityPill
                               ability={selectedForgeTemplate.abilities.awakened}
                               phase="awakened"
-                              prefixLabel="É"
                               extraNote={
                                 selectedForgeTemplate.awakenedBonus.description
                               }
+                              expanded
                             />
                           )}
                           {selectedForgeTemplate.abilities.rupture && (
                             <AbilityPill
                               ability={selectedForgeTemplate.abilities.rupture}
                               phase="rupture"
-                              prefixLabel="R"
+                              expanded
                             />
                           )}
                         </div>
@@ -895,7 +950,7 @@ export const WorkshopScreen: React.FC<{ onOpenRules: () => void }> = ({
                           className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-ether-400/60 bg-ether-900/45 py-1.5 font-display text-xs font-bold tracking-wider text-ether-200 transition hover:bg-ether-800/60 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          Forger {selectedForgeTemplate.name}
+                          Transmuter {selectedForgeTemplate.name}
                         </button>
                       </div>
                     )}

@@ -1,11 +1,34 @@
 import React from 'react';
-import { Coins, Gem, Puzzle } from 'lucide-react';
+import {
+  Anchor,
+  Coins,
+  Copy,
+  Crosshair,
+  Droplets,
+  Flame,
+  FlaskConical,
+  Gem,
+  Gift,
+  Heart,
+  HeartPulse,
+  Link2,
+  Lock,
+  Puzzle,
+  RefreshCw,
+  Shield,
+  ShieldPlus,
+  Skull,
+  Sparkles,
+  Swords,
+  Zap,
+} from 'lucide-react';
 import {
   KEYWORD_META,
   formatAbilityDescription,
   formatAbilityLabel,
+  formatAbilityMicroSummary,
 } from '../engine/keywords';
-import type { AbilityPhase, RelicAbility } from '../engine/types';
+import type { AbilityKeyword, AbilityPhase, RelicAbility } from '../engine/types';
 
 export type ResourceKind = 'essence' | 'goldPowder' | 'fragments';
 
@@ -77,15 +100,77 @@ export const ResourceAmount: React.FC<{
   );
 };
 
-export const AbilityLabelContent: React.FC<{ ability: RelicAbility }> = ({
-  ability,
-}) => {
+/**
+ * Distinct visual icon for every ability keyword so players recognize
+ * defense, neighbor synergies, direct attacks, healing, loot, and break effects instantly.
+ */
+export const KeywordIcon: React.FC<{
+  keyword: AbilityKeyword;
+  className?: string;
+}> = ({ keyword, className = 'w-3 h-3' }) => {
+  switch (keyword) {
+    case 'egide':
+      return <Shield className={className} />;
+    case 'ancre':
+      return <Anchor className={className} />;
+    case 'perce_sceau':
+      return <Crosshair className={className} />;
+    case 'transmutation':
+      return <RefreshCw className={className} />;
+    case 'symbiose':
+      return <Link2 className={className} />;
+    case 'miroir':
+      return <Copy className={className} />;
+    case 'osmose':
+      return <HeartPulse className={className} />;
+    case 'purge':
+      return <Droplets className={className} />;
+    case 'fiel':
+      return <Skull className={className} />;
+    case 'siphon':
+      return <Swords className={className} />;
+    case 'baume':
+      return <Heart className={className} />;
+    case 'alchimie':
+      return <FlaskConical className={className} />;
+    case 'martyre':
+      return <Flame className={className} />;
+    case 'elan':
+      return <Zap className={className} />;
+    case 'heritage':
+      return <ShieldPlus className={className} />;
+    case 'recolte':
+      return <Gift className={className} />;
+  }
+};
+
+export const PhaseIcon: React.FC<{
+  phase: AbilityPhase | 'enemy';
+  className?: string;
+}> = ({ phase, className = 'w-2.5 h-2.5' }) => {
+  switch (phase) {
+    case 'mint':
+      return <Lock className={className} />;
+    case 'awakened':
+      return <Flame className={className} />;
+    case 'rupture':
+      return <Zap className={className} />;
+    case 'enemy':
+      return <Skull className={className} />;
+  }
+};
+
+export const AbilityLabelContent: React.FC<{
+  ability: RelicAbility;
+  showIcon?: boolean;
+}> = ({ ability, showIcon = true }) => {
   const meta = KEYWORD_META[ability.keyword];
   if (ability.keyword === 'alchimie') {
     const kind: ResourceKind =
       ability.resource === 'goldPowder' ? 'goldPowder' : 'essence';
     return (
-      <span className="inline-flex items-center gap-0.5">
+      <span className="inline-flex items-center gap-1">
+        {showIcon && <KeywordIcon keyword={ability.keyword} className="w-3 h-3 shrink-0" />}
         <span>
           {meta.name} +{ability.value ?? 0}
         </span>
@@ -98,7 +183,8 @@ export const AbilityLabelContent: React.FC<{ ability: RelicAbility }> = ({
     const kind: ResourceKind =
       ability.resource === 'goldPowder' ? 'goldPowder' : 'essence';
     return (
-      <span className="inline-flex items-center gap-0.5">
+      <span className="inline-flex items-center gap-1">
+        {showIcon && <KeywordIcon keyword={ability.keyword} className="w-3 h-3 shrink-0" />}
         <span>
           {meta.name} +{ability.value ?? 0}
         </span>
@@ -113,7 +199,12 @@ export const AbilityLabelContent: React.FC<{ ability: RelicAbility }> = ({
     );
   }
 
-  return <span>{formatAbilityLabel(ability)}</span>;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {showIcon && <KeywordIcon keyword={ability.keyword} className="w-3 h-3 shrink-0" />}
+      <span>{formatAbilityLabel(ability)}</span>
+    </span>
+  );
 };
 
 interface AbilityPillProps {
@@ -123,6 +214,8 @@ interface AbilityPillProps {
   prefixLabel?: string;
   extraNote?: string;
   doubleState?: boolean;
+  /** When true, renders a readable full-width row with the plain-French micro-summary visible immediately */
+  expanded?: boolean;
 }
 
 export const AbilityPill: React.FC<AbilityPillProps> = ({
@@ -132,32 +225,46 @@ export const AbilityPill: React.FC<AbilityPillProps> = ({
   prefixLabel,
   extraNote,
   doubleState = false,
+  expanded = false,
 }) => {
   const desc = formatAbilityDescription(ability, phase);
+  const micro = formatAbilityMicroSummary(ability, phase);
 
   const phaseTitle =
     phase === 'mint'
-      ? 'Face Scellée (Mint > 50)'
+      ? 'Face Scellée'
       : phase === 'awakened'
         ? doubleState
-          ? 'Face Éveillée (Double État Or)'
-          : 'Face Éveillée (≤ 50)'
+          ? 'Face Éveillée (Double État Philosophal)'
+          : 'Face Éveillée'
         : phase === 'rupture'
-          ? 'Effet de Rupture (sur bris)'
-          : 'Capacité Démoniaque';
+          ? 'Rupture (au bris)'
+          : 'Pouvoir de la Relique Démoniaque';
+
+  const shortPhaseBadge =
+    prefixLabel ??
+    (phase === 'mint'
+      ? 'Scellée'
+      : phase === 'awakened'
+        ? doubleState
+          ? 'Éveil✦'
+          : 'Éveil'
+        : phase === 'rupture'
+          ? 'Rupture'
+          : 'Démon');
 
   const pillColors =
     phase === 'mint'
       ? active
-        ? 'border-emerald-500/50 bg-emerald-950/80 text-emerald-200'
-        : 'border-obsidian-700 bg-obsidian-950/60 text-parchment-500 opacity-65'
+        ? 'border-emerald-500/55 bg-emerald-950/85 text-emerald-200'
+        : 'border-white/[0.07] bg-obsidian-950/65 text-parchment-500 opacity-70'
       : phase === 'awakened'
         ? active
-          ? 'border-orange-500/60 bg-orange-950/80 text-orange-200'
-          : 'border-obsidian-700 bg-obsidian-950/60 text-parchment-500 opacity-65'
+          ? 'border-orange-500/65 bg-orange-950/85 text-orange-200'
+          : 'border-white/[0.07] bg-obsidian-950/65 text-parchment-500 opacity-70'
         : phase === 'rupture'
           ? 'border-blood-500/50 bg-blood-900/55 text-rose-200'
-          : 'border-blood-500/50 bg-blood-900/70 text-rose-200';
+          : 'border-blood-500/55 bg-blood-900/75 text-rose-200';
 
   const headerColor =
     phase === 'mint'
@@ -166,30 +273,71 @@ export const AbilityPill: React.FC<AbilityPillProps> = ({
         ? 'text-orange-300'
         : 'text-blood-400';
 
+  const tooltipPopover = (
+    <span className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-64 rounded-lg border border-gold-500/50 bg-obsidian-950/98 p-2.5 text-left font-sans text-[11px] font-normal leading-snug text-parchment-200 opacity-0 shadow-2xl transition-opacity duration-150 group-hover/pill:visible group-hover/pill:opacity-100">
+      <span className={`flex items-center justify-between gap-1 font-mono text-[10px] font-bold ${headerColor}`}>
+        <span className="inline-flex items-center gap-1">
+          <PhaseIcon phase={phase} className="w-3 h-3" />
+          {phaseTitle}
+        </span>
+        {phase !== 'rupture' && phase !== 'enemy' && (
+          <span
+            className={`rounded px-1 py-0.2 text-[9px] ${
+              active
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-obsidian-800 text-parchment-400'
+            }`}
+          >
+            {active ? 'ACTIF' : 'VERROUILLÉ'}
+          </span>
+        )}
+      </span>
+      <span className="mt-1.5 block text-parchment-100">{desc}</span>
+      {extraNote && (
+        <span className="mt-1.5 flex items-center gap-1 border-t border-white/10 pt-1 text-[10px] text-gold-200">
+          <Sparkles className="w-3 h-3 shrink-0 text-orange-300" />
+          <span>Bonus de Flux à l’Éveil : {extraNote}</span>
+        </span>
+      )}
+    </span>
+  );
+
+  if (expanded) {
+    return (
+      <div
+        className={`group/pill relative flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1 text-[10.5px] transition ${pillColors}`}
+        title={`${phaseTitle} : ${desc}${extraNote ? ` · ${extraNote}` : ''}`}
+      >
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-black/35 px-1 py-0.5 font-mono text-[8.5px] uppercase tracking-wider opacity-90">
+            <PhaseIcon phase={phase} className="w-2.5 h-2.5" />
+            {shortPhaseBadge}
+          </span>
+          <span className="shrink-0 font-mono font-bold">
+            <AbilityLabelContent ability={ability} />
+          </span>
+        </div>
+        <span className="truncate font-sans text-[10px] opacity-90">
+          {micro}
+        </span>
+        {tooltipPopover}
+      </div>
+    );
+  }
+
   return (
     <span
       className={`group/pill relative inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold transition ${pillColors}`}
       title={`${phaseTitle} : ${desc}${extraNote ? ` · ${extraNote}` : ''}`}
     >
-      {prefixLabel && <span>{prefixLabel} ·</span>}
-      <AbilityLabelContent ability={ability} />
-
-      <span className="pointer-events-none invisible absolute bottom-full left-0 z-50 mb-1.5 w-56 rounded-lg border border-gold-500/45 bg-obsidian-950/95 p-2.5 text-left font-sans text-[11px] font-normal leading-snug text-parchment-200 opacity-0 shadow-2xl transition-opacity duration-150 group-hover/pill:visible group-hover/pill:opacity-100">
-        <span className={`block font-mono text-[10px] font-bold ${headerColor}`}>
-          {phaseTitle}
-          {phase !== 'rupture' && phase !== 'enemy' && (
-            <span className="ml-1.5 text-parchment-400">
-              [{active ? 'ACTIF' : 'INACTIF'}]
-            </span>
-          )}
+      {prefixLabel && (
+        <span className="inline-flex items-center gap-0.5 opacity-85">
+          <PhaseIcon phase={phase} className="w-2.5 h-2.5" />
+          {prefixLabel} ·
         </span>
-        <span className="mt-1 block text-parchment-100">{desc}</span>
-        {extraNote && (
-          <span className="mt-1 block border-t border-white/10 pt-1 text-[10px] text-gold-200">
-            Éveil : {extraNote}
-          </span>
-        )}
-      </span>
+      )}
+      <AbilityLabelContent ability={ability} />
+      {tooltipPopover}
     </span>
   );
 };

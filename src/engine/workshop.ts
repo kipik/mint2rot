@@ -132,10 +132,10 @@ export function gildRelic(
   updated.integrity = updated.maxIntegrity;
   updated.scars.push({
     id: `kintsugi-${relicId}-${Date.now()}`,
-    label: 'Sublimation Kintsugi',
+    label: 'Chrysopée Philosophale',
     detail:
-      'Or alchimique coulé dans les fissures : +1 Flux permanent, Double État (Mint + Éveil actifs > 50), structure rigidifiée.',
-    turnOrContext: 'Atelier d’Orfèvrerie',
+      'Or Philosophal coulé dans les fissures : +1 Flux permanent, Double État (Scellée + Éveil actifs), structure rigidifiée.',
+    turnOrContext: 'Athanor du Sanctum',
     kind: 'kintsugi',
   });
 
@@ -187,9 +187,9 @@ export function reconstructRelic(
   updated.taint = 0;
   updated.scars.push({
     id: `recon-${relicId}-${Date.now()}`,
-    label: 'Reconstruction de Fragments',
-    detail: `Réassemblée à l’établi (Intégrité max réduite à ${updated.maxIntegrity}).`,
-    turnOrContext: 'Atelier d’Orfèvrerie',
+    label: 'Recomposition Alchimique',
+    detail: 'Réassemblée sur l’Athanor (structure fragilisée à jamais).',
+    turnOrContext: 'Athanor du Sanctum',
     kind: 'reconstruction',
   });
 
